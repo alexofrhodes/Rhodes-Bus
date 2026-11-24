@@ -8,7 +8,7 @@
 
 /* Dark mode: whole-page inversion with media re-inverted. Quick and consistent across all sites. */
 html[data-rk-theme="dark"] {
-  color-scheme: dark;
+  /* No color-scheme: dark here: the inversion expects light native controls, else they end up dark-on-dark. */
   filter: invert(0.92) hue-rotate(180deg);
   background: #fff;
 }

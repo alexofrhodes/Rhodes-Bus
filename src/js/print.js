@@ -348,7 +348,7 @@ function getBusPrintSections(dataset) {
                 title: 'East · Every day',
                 bandClass: 'east',
                 regionKey: 'east',
-                legend: '* not Sundays · ** Mon–Fri only · s except Saturday',
+                legend: '* not on Saturday · ** Mon–Fri only · † not on Sunday',
                 rows: collapseEastRowsForTable(east)
             });
         } else {

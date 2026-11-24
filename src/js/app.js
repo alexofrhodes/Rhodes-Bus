@@ -815,16 +815,16 @@ function formatBusDayLabel(day, region) {
 }
 
 function timeMarkTitle(mark) {
-    if (mark === 'nosunday') return '* not Sundays';
+    if (mark === 'nosunday') return '† not on Sunday';
     if (mark === 'weekdays') return '** Mon–Fri only';
-    if (mark === 'nosaturday') return 's except Saturday';
+    if (mark === 'nosaturday') return '* not on Saturday';
     return '';
 }
 
 function timeMarkGlyph(mark) {
-    if (mark === 'nosunday') return '*';
+    if (mark === 'nosunday') return '†';
     if (mark === 'weekdays') return '**';
-    if (mark === 'nosaturday') return 's';
+    if (mark === 'nosaturday') return '*';
     return '';
 }
 
@@ -872,18 +872,11 @@ function getSiblingRowsForDestination(to) {
 }
 
 function getTimeMarksForBusRow(row) {
-    if (row?.timesOutMarks || row?.timesBackMarks) {
-        return {
-            out: row.timesOutMarks || {},
-            back: row.timesBackMarks || {}
-        };
-    }
-    const siblings = getSiblingRowsForDestination(row?.to);
-    if (siblings.length <= 1) return { out: {}, back: {} };
-    const merged = mergeEastDestinationRowsForTable(siblings)[0];
+    // Marks come from the timetable itself (e.g. KTEL "*" = not on Saturday) or from the
+    // combined East table. Guessing them from other rows for the same town mislabelled times.
     return {
-        out: merged?.timesOutMarks || {},
-        back: merged?.timesBackMarks || {}
+        out: row?.timesOutMarks || {},
+        back: row?.timesBackMarks || {}
     };
 }
 
@@ -4669,9 +4662,11 @@ function mergeEastDestinationRowsForTable(rows) {
     const saturdayTimes = { out: new Set(), back: new Set() };
     const sundayTimes = { out: new Set(), back: new Set() };
 
-    const addTimes = (bucket, row) => {
-        normalizeTimeList(row.timesOut || row.outbound || row.times || []).forEach((t) => bucket.out.add(t));
-        normalizeTimeList(row.timesBack || row.inbound || row.returns || []).forEach((t) => bucket.back.add(t));
+    const addTimes = (bucket, row, band = '') => {
+        // A time marked "not on Saturday" in a Mon-Sat sheet must not count for the Saturday band.
+        const skip = (marks, t) => band === 'saturday' && marks && marks[t] === 'nosaturday';
+        normalizeTimeList(row.timesOut || row.outbound || row.times || []).forEach((t) => { if (!skip(row.timesOutMarks, t)) bucket.out.add(t); });
+        normalizeTimeList(row.timesBack || row.inbound || row.returns || []).forEach((t) => { if (!skip(row.timesBackMarks, t)) bucket.back.add(t); });
     };
 
     list.forEach((row) => {
@@ -4683,7 +4678,7 @@ function mergeEastDestinationRowsForTable(rows) {
             return;
         }
         if (busDayContributesToBand(day, 'weekdays')) addTimes(weekdayTimes, row);
-        if (busDayContributesToBand(day, 'saturday')) addTimes(saturdayTimes, row);
+        if (busDayContributesToBand(day, 'saturday')) addTimes(saturdayTimes, row, 'saturday');
         if (busDayContributesToBand(day, 'sunday')) addTimes(sundayTimes, row);
     });
 
@@ -4715,13 +4710,13 @@ function mergeEastDestinationRowsForTable(rows) {
         if (c && !commentParts.includes(c)) commentParts.push(c);
     });
     if (Object.values(timesOutMarks).includes('nosunday') || Object.values(timesBackMarks).includes('nosunday')) {
-        if (!commentParts.some((c) => c.includes('* not Sundays'))) commentParts.push('* not Sundays');
+        if (!commentParts.some((c) => c.includes('not on Sunday'))) commentParts.push('† not on Sunday');
     }
     if (Object.values(timesOutMarks).includes('weekdays') || Object.values(timesBackMarks).includes('weekdays')) {
         if (!commentParts.some((c) => c.includes('Mon-Fri') || c.includes('Mon–Fri'))) commentParts.push('** Mon–Fri only');
     }
     if (Object.values(timesOutMarks).includes('nosaturday') || Object.values(timesBackMarks).includes('nosaturday')) {
-        if (!commentParts.some((c) => /except Saturday/i.test(c))) commentParts.push('s except Saturday');
+        if (!commentParts.some((c) => /not on Saturday|except Saturday/i.test(c))) commentParts.push('* not on Saturday');
     }
     const sourceUrl = list.map((row) => String(row.sourceUrl || '').trim()).find((u) => /^https?:\/\//i.test(u)) || preferred.sourceUrl || '';
 
@@ -4789,7 +4784,7 @@ function getBusScheduleTableSections(rows) {
                 title: `${getBusRegionSectionLabel(regionKey)} · ${getBusDayBandSectionLabel(regionKey, 'weekdays')}`,
                 bandClass: 'east',
                 regionKey: 'east',
-                legend: '* not Sundays · ** Mon–Fri only · s except Saturday',
+                legend: '* not on Saturday · ** Mon–Fri only · † not on Sunday',
                 rows: collapseEastRowsForTable(regionRows)
             });
             return;

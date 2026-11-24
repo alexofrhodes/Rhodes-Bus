@@ -24,7 +24,10 @@
       "18:00"
     ],
     "comments": "except Saturday",
-    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/"
+    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/",
+    "timesBackMarks": {
+      "06:45": "nosaturday"
+    }
   },
   {
     "from": "Rodos",
@@ -78,7 +81,13 @@
       "20:15"
     ],
     "comments": "except Saturday",
-    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/"
+    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/",
+    "timesOutMarks": {
+      "06:45": "nosaturday"
+    },
+    "timesBackMarks": {
+      "06:20": "nosaturday"
+    }
   },
   {
     "from": "Rodos",
@@ -113,7 +122,13 @@
       "20:30"
     ],
     "comments": "except Saturday",
-    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/"
+    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/",
+    "timesOutMarks": {
+      "06:45": "nosaturday"
+    },
+    "timesBackMarks": {
+      "06:30": "nosaturday"
+    }
   },
   {
     "from": "Rodos",
@@ -142,7 +157,13 @@
       "18:40"
     ],
     "comments": "except Saturday",
-    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/"
+    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/",
+    "timesOutMarks": {
+      "13:30": "nosaturday"
+    },
+    "timesBackMarks": {
+      "07:20": "nosaturday"
+    }
   },
   {
     "from": "Rodos",
@@ -180,7 +201,10 @@
       "15:00"
     ],
     "comments": "except Saturday",
-    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/"
+    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/",
+    "timesBackMarks": {
+      "07:15": "nosaturday"
+    }
   },
   {
     "from": "Rodos",
@@ -261,7 +285,13 @@
       "20:35"
     ],
     "comments": "except Saturday; via ΜΕΣΩ ΛΕΩΦ..ΛΙΝΔΟΥ-LINDOU AV",
-    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/"
+    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/",
+    "timesOutMarks": {
+      "06:45": "nosaturday"
+    },
+    "timesBackMarks": {
+      "06:35": "nosaturday"
+    }
   },
   {
     "from": "Rodos",
@@ -288,7 +318,10 @@
       "18:05"
     ],
     "comments": "except Saturday",
-    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/"
+    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/",
+    "timesBackMarks": {
+      "06:50": "nosaturday"
+    }
   },
   {
     "from": "Rodos",
@@ -310,7 +343,10 @@
       "14:45"
     ],
     "comments": "except Saturday",
-    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/"
+    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/",
+    "timesBackMarks": {
+      "07:00": "nosaturday"
+    }
   },
   {
     "from": "Rodos",
@@ -332,7 +368,10 @@
       "14:45"
     ],
     "comments": "except Saturday",
-    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/"
+    "sourceUrl": "https://www.ktelrodou.gr/rhodes-1-5/",
+    "timesBackMarks": {
+      "07:00": "nosaturday"
+    }
   },
   {
     "from": "Rodos",

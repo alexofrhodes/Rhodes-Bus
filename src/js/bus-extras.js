@@ -101,12 +101,25 @@
         if (row.onlyDays && row.onlyDays.length && !row.onlyDays.includes(today)) return false;
         return true;
     }
+    function hasMark(row, mark) {
+        return [row.timesOutMarks, row.timesBackMarks].some((m) => m && Object.values(m).includes(mark));
+    }
+    /** Saturday timetable on screen: the day chip says Saturday (or "all" on a Saturday). */
+    function saturdayView() {
+        const day = String((window.activeFilterState || activeFilterState || {}).day || '').toLowerCase();
+        if (day === 'saturday') return true;
+        return (!day || day === 'all') && todayBand() === 'Saturday';
+    }
+    function syncDayAttr() {
+        document.body.toggleAttribute('data-bx-saturday', saturdayView());
+    }
     function exceptionNote(row) {
         const parts = [];
         // The day label already says e.g. "Tue-Thu"; only add "Mon only" when the label says every day.
         const everyDay = !row.day || String(row.day).toLowerCase() === 'all';
         if (row.onlyDays && row.onlyDays.length && everyDay) parts.push(`${row.onlyDays.join('/')} only`);
-        if (row.exceptDays && row.exceptDays.length) parts.push(`some times not ${row.exceptDays.join('/')}`);
+        if (hasMark(row, 'nosaturday')) parts.push('* not on Saturday');
+        else if (row.exceptDays && row.exceptDays.length) parts.push(`some times not ${row.exceptDays.join('/')}`);
         return parts.join(' · ');
     }
 
@@ -143,7 +156,10 @@
     function nextLineFor(row) {
         if (!viewingToday()) return null;
         if (!rowRunsToday(row)) return { text: 'Not running today', cls: 'is-none' };
-        const out = upcomingTimes(normalizeTimeList(row.timesOut || row.outbound || row.times || []));
+        const satToday = todayBand() === 'Saturday';
+        const outMarks = row.timesOutMarks || {};
+        const out = upcomingTimes(normalizeTimeList(row.timesOut || row.outbound || row.times || [])
+            .filter((t) => !(satToday && outMarks[t] === 'nosaturday')));
         if (!out.length) return { text: 'No more departures today', cls: 'is-none' };
         const first = out[0];
         const soon = first.m - nowMinutes();
@@ -165,6 +181,7 @@
     }
     function decorate(el, row) {
         if (!el || !row) return;
+        syncDayAttr();
         normalizeExceptions(row);
         el.__bxRow = row;
         const main = el.querySelector('.bus-list-row-main');
@@ -224,6 +241,7 @@
         });
     }
     function decorateCard(el, row) {
+        syncDayAttr();
         normalizeExceptions(row);
         el.__bxRow = row;
         el.setAttribute('data-bx-card', '1');

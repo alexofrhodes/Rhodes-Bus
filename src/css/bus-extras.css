@@ -84,6 +84,7 @@ body.bx-pin-starred #starred-filter-btn { display: none; }
     border: 1px solid #cbd5e1;
     border-radius: 8px;
     background: #fff;
+    color: #111;
     font: inherit;
     cursor: pointer;
 }
@@ -122,3 +123,7 @@ body.bx-pin-starred #starred-filter-btn { display: none; }
 
 /* Skeleton inside the first view until data arrives */
 #view-cards > .rk-skel { padding: 16px; }
+
+/* Times marked * (not on Saturday): struck through while the Saturday timetable is shown. */
+body[data-bx-saturday] .is-nosaturday { text-decoration: line-through; opacity: .45; }
+body[data-bx-saturday] .is-nosaturday .bus-time-mark { text-decoration: none; }

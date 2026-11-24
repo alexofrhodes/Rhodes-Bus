@@ -163,6 +163,18 @@
       nav.appendChild(link);
     });
     document.addEventListener('click', function (e) { if (!d.contains(e.target)) d.open = false; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') d.open = false; });
+    // Keep the menu inside the viewport whichever side of the header the button sits on.
+    function place() {
+      var pad = 8, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      nav.style.left = ''; nav.style.right = '0px'; nav.style.top = ''; nav.style.bottom = '';
+      var r = nav.getBoundingClientRect();
+      if (r.left < pad) { nav.style.right = 'auto'; nav.style.left = '0px'; r = nav.getBoundingClientRect(); }
+      if (r.right > vw - pad) nav.style.left = ((parseFloat(nav.style.left) || 0) - (r.right - (vw - pad))) + 'px';
+      if (r.left < pad) nav.style.left = ((parseFloat(nav.style.left) || 0) + (pad - r.left)) + 'px';
+      if (r.bottom > vh - pad && r.top > r.height + pad * 2) { nav.style.top = 'auto'; nav.style.bottom = 'calc(100% + 4px)'; }
+    }
+    d.addEventListener('toggle', function () { if (d.open) place(); });
     el.appendChild(d);
   };
 
