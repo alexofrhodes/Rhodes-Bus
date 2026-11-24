@@ -1,0 +1,541 @@
+/* Rhodes Bus — extras (plan 2026-11).
+   Classic script loaded after app.js / map.js: wraps a few app.js globals instead of editing them.
+   - Day chip defaults to today (Greek public holidays count as Sunday service)
+   - "Next bus in N min" + next two departures on each route, next time highlighted
+   - "Last return" line, exceptions from the free-text comments turned into data
+   - Favourites pinned to the top, stops near me, deep links (?q=), share
+   - Settings: theme, allow zoom, text size, Classic / Compact controls */
+(function () {
+    'use strict';
+
+    const store = {
+        get: (k, d) => (window.RK ? window.RK.store.get(k, d) : d),
+        set: (k, v) => window.RK && window.RK.store.set(k, v)
+    };
+
+    /* ---------------- Greek public holidays (national) ---------------- */
+    function orthodoxEaster(year) {
+        // Meeus Julian algorithm, +13 days to Gregorian (valid 1900–2099).
+        const a = year % 4, b = year % 7, c = year % 19;
+        const d = (19 * c + 15) % 30;
+        const e = (2 * a + 4 * b - d + 34) % 7;
+        const month = Math.floor((d + e + 114) / 31);
+        const day = ((d + e + 114) % 31) + 1;
+        const date = new Date(Date.UTC(year, month - 1, day));
+        date.setUTCDate(date.getUTCDate() + 13);
+        return date;
+    }
+    const isoUTC = (d) => d.toISOString().slice(0, 10);
+    const holidayCache = {};
+    function holidaysFor(year) {
+        if (holidayCache[year]) return holidayCache[year];
+        const easter = orthodoxEaster(year);
+        const off = (n) => {
+            const d = new Date(easter);
+            d.setUTCDate(d.getUTCDate() + n);
+            return isoUTC(d);
+        };
+        holidayCache[year] = {
+            [`${year}-01-01`]: "New Year's Day",
+            [`${year}-01-06`]: 'Epiphany',
+            [off(-48)]: 'Clean Monday',
+            [`${year}-03-25`]: 'Independence Day',
+            [off(-2)]: 'Good Friday',
+            [off(1)]: 'Easter Monday',
+            [`${year}-05-01`]: 'Labour Day',
+            [off(50)]: 'Whit Monday',
+            [`${year}-08-15`]: 'Assumption Day',
+            [`${year}-10-28`]: 'Ohi Day',
+            [`${year}-12-25`]: 'Christmas Day',
+            [`${year}-12-26`]: 'Synaxis of the Theotokos'
+        };
+        return holidayCache[year];
+    }
+    function localISO(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function holidayToday() {
+        const now = new Date();
+        return holidaysFor(now.getFullYear())[localISO(now)] || '';
+    }
+    window.BusHolidays = { holidaysFor, holidayToday, orthodoxEaster };
+
+    /** The day chip that matches today: holidays run the Sunday timetable. */
+    function todayBand() {
+        if (holidayToday()) return 'Sunday';
+        const dow = new Date().getDay();
+        if (dow === 0) return 'Sunday';
+        if (dow === 6) return 'Saturday';
+        return 'Weekdays';
+    }
+
+    const DAY_NAMES = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
+    const DOW_KEYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+    /* ---------------- Exceptions as data ---------------- */
+    function parseDayList(text) {
+        return (String(text).match(/\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b/gi) || [])
+            .map((m) => DAY_NAMES[m.slice(0, 3).toLowerCase()])
+            .filter(Boolean);
+    }
+    /** Turn "except Saturday", "Mon/Wed/Fri only", "ONLY EVERY MONDAY" into row.exceptDays / row.onlyDays. */
+    function normalizeExceptions(row) {
+        if (!row || row.__bxExceptions) return row;
+        row.__bxExceptions = true;
+        let c = String(row.comments || '');
+        const except = c.match(/except\s+((?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*[\s,/&and]*)+)/i);
+        if (except) {
+            row.exceptDays = parseDayList(except[1]);
+            c = c.replace(except[0], '');
+        }
+        const only = c.match(/only\s+every\s+((?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)|((?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\s*\/?\s*)+)\s+only/i);
+        if (only) {
+            row.onlyDays = parseDayList(only[1] || only[2]);
+            c = c.replace(only[0], '');
+        }
+        row.comments = c.replace(/^[\s;,.]+|[\s;,]+$/g, '').replace(/\s*;\s*;\s*/g, '; ');
+        return row;
+    }
+    function rowRunsToday(row) {
+        const today = DOW_KEYS[new Date().getDay()];
+        if (row.onlyDays && row.onlyDays.length && !row.onlyDays.includes(today)) return false;
+        return true;
+    }
+    function exceptionNote(row) {
+        const parts = [];
+        // The day label already says e.g. "Tue-Thu"; only add "Mon only" when the label says every day.
+        const everyDay = !row.day || String(row.day).toLowerCase() === 'all';
+        if (row.onlyDays && row.onlyDays.length && everyDay) parts.push(`${row.onlyDays.join('/')} only`);
+        if (row.exceptDays && row.exceptDays.length) parts.push(`some times not ${row.exceptDays.join('/')}`);
+        return parts.join(' · ');
+    }
+
+    /* ---------------- Time helpers ---------------- */
+    function minutesOf(t) {
+        const m = String(t || '').match(/^(\d{1,2}):(\d{2})/);
+        return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+    }
+    function nowMinutes() {
+        const d = new Date();
+        return d.getHours() * 60 + d.getMinutes();
+    }
+    /** Is the selected day chip "today"? (Holidays = Sunday.) */
+    function viewingToday() {
+        const day = String((window.activeFilterState || activeFilterState || {}).day || '').toLowerCase();
+        return !day || day === 'all' || day === todayBand().toLowerCase();
+    }
+    function upcomingTimes(list) {
+        const now = nowMinutes();
+        return (list || [])
+            .map((t) => ({ t, m: minutesOf(t) }))
+            .filter((x) => x.m != null && x.m >= now)
+            .sort((a, b) => a.m - b.m);
+    }
+    function inText(mins) {
+        if (mins <= 0) return 'now';
+        if (mins < 60) return `in ${mins} min`;
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        return `in ${h}h${m ? ` ${String(m).padStart(2, '0')}m` : ''}`;
+    }
+
+    /* ---------------- Row decoration ---------------- */
+    function nextLineFor(row) {
+        if (!viewingToday()) return null;
+        if (!rowRunsToday(row)) return { text: 'Not running today', cls: 'is-none' };
+        const out = upcomingTimes(normalizeTimeList(row.timesOut || row.outbound || row.times || []));
+        if (!out.length) return { text: 'No more departures today', cls: 'is-none' };
+        const first = out[0];
+        const soon = first.m - nowMinutes();
+        const two = out.slice(0, 2).map((x) => x.t).join(' · ');
+        return { text: `Next ${two}`, when: inText(soon), cls: soon <= 15 ? 'is-soon' : '', next: first.t };
+    }
+    function lastReturn(row) {
+        const back = normalizeTimeList(row.timesBack || row.inbound || row.returns || [])
+            .map((t) => ({ t, m: minutesOf(t) }))
+            .filter((x) => x.m != null && x.m >= 4 * 60) // ignore after-midnight runs
+            .sort((a, b) => a.m - b.m);
+        return back.length ? back[back.length - 1].t : '';
+    }
+    function markPills(root, nextTime) {
+        root.querySelectorAll('.bus-pill, .bus-table-time').forEach((pill) => {
+            const t = (pill.firstChild && pill.firstChild.textContent || pill.textContent || '').trim().slice(0, 5);
+            pill.classList.toggle('bx-is-next', !!nextTime && t === nextTime && !pill.classList.contains('inbound') && !pill.classList.contains('is-inbound'));
+        });
+    }
+    function decorate(el, row) {
+        if (!el || !row) return;
+        normalizeExceptions(row);
+        el.__bxRow = row;
+        const main = el.querySelector('.bus-list-row-main');
+        const dayEl = el.querySelector('.bus-list-row-day');
+        const note = exceptionNote(row);
+        if (dayEl && note && !dayEl.querySelector('.bx-ex')) {
+            dayEl.insertAdjacentHTML('beforeend', ` <span class="bx-ex" title="${escapeAttr(note)}">· ${escapeHtml(note)}</span>`);
+        }
+        const info = nextLineFor(row);
+        let line = el.querySelector('.bx-next');
+        if (info && main) {
+            if (!line) {
+                line = document.createElement('span');
+                line.className = 'bx-next';
+                main.appendChild(line);
+            }
+            line.className = `bx-next ${info.cls || ''}`.trim();
+            line.innerHTML = `${escapeHtml(info.text)}${info.when ? ` <strong>${escapeHtml(info.when)}</strong>` : ''}`;
+        } else if (line) {
+            line.remove();
+        }
+        markPills(el, info && info.next);
+        el.__bxNext = info && info.next;
+        if (!el.__bxObserver && typeof MutationObserver !== 'undefined') {
+            // Expanding / resizing re-renders the pills (column sync): mark the next one again.
+            el.__bxObserver = new MutationObserver(() => markPills(el, el.__bxNext));
+            el.__bxObserver.observe(el, { childList: true, subtree: true });
+        }
+        const body = el.querySelector('.bus-list-row-body, .bus-schedule-dirs')?.closest('.bus-list-row-body') || el.querySelector('.bus-list-row-body');
+        if (body && !body.querySelector('.bx-row-extra')) {
+            const last = lastReturn(row);
+            const extra = document.createElement('div');
+            extra.className = 'bx-row-extra';
+            extra.innerHTML = `${last ? `<span class="bx-last">Last bus back <strong>${escapeHtml(last)}</strong></span>` : ''}
+                <button type="button" class="bx-share" aria-label="Share ${escapeAttr(row.to || 'route')}">Share</button>`;
+            extra.querySelector('.bx-share').addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                shareRoute(row);
+            });
+            body.appendChild(extra);
+        }
+    }
+    function shareRoute(row) {
+        const u = new URL(location.href);
+        u.search = '';
+        u.hash = '';
+        u.searchParams.set('q', String(row.to || '').trim());
+        const title = `Bus ${row.from || 'Rhodes'} → ${row.to || ''}`;
+        if (window.RK) window.RK.share({ title, url: u.href });
+    }
+    function refreshAll() {
+        document.querySelectorAll('.bus-list-row').forEach((el) => {
+            if (el.__bxRow) decorate(el, el.__bxRow);
+        });
+        document.querySelectorAll('[data-bx-card]').forEach((el) => {
+            if (el.__bxRow) decorateCard(el, el.__bxRow);
+        });
+    }
+    function decorateCard(el, row) {
+        normalizeExceptions(row);
+        el.__bxRow = row;
+        el.setAttribute('data-bx-card', '1');
+        const info = nextLineFor(row);
+        let line = el.querySelector('.bx-next');
+        if (info) {
+            if (!line) {
+                line = document.createElement('div');
+                const anchor = el.querySelector('.bus-schedule-dirs') || el.firstElementChild;
+                if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(line, anchor);
+                else el.appendChild(line);
+            }
+            line.className = `bx-next bx-next-card ${info.cls || ''}`.trim();
+            line.innerHTML = `${escapeHtml(info.text)}${info.when ? ` <strong>${escapeHtml(info.when)}</strong>` : ''}`;
+        } else if (line) {
+            line.remove();
+        }
+        markPills(el, info && info.next);
+    }
+
+    /* ---------------- Wraps ---------------- */
+    function wrap(name, make) {
+        const orig = window[name];
+        if (typeof orig !== 'function') return;
+        window[name] = make(orig);
+    }
+
+    wrap('buildBusListRow', (orig) => function (row) {
+        const el = orig.apply(this, arguments);
+        try { decorate(el, row); } catch (e) { console.warn('bus-extras row', e); }
+        return el;
+    });
+    wrap('buildBusScheduleCardElement', (orig) => function (row) {
+        const el = orig.apply(this, arguments);
+        try { if (el && el.nodeType === 1) decorateCard(el, row); } catch (e) { console.warn('bus-extras card', e); }
+        return el;
+    });
+    wrap('augmentScopeData', (orig) => async function (scopeKey) {
+        const out = await orig.apply(this, arguments);
+        if (scopeKey === 'bus_schedule' && Array.isArray(out)) out.forEach(normalizeExceptions);
+        return out;
+    });
+    wrap('shouldApplyClockPassedFilter', (orig) => function () {
+        if (holidayToday() && activeScope === 'bus_schedule') {
+            const day = String(activeFilterState.day || '').toLowerCase();
+            if (day === 'sunday') return true;
+            if (day === 'weekdays' || day === 'saturday') return false;
+        }
+        return orig.apply(this, arguments);
+    });
+    // Day chip defaults to today on every visit (saved state no longer pins it to Weekdays).
+    wrap('applyStandaloneBusState', (orig) => function () {
+        const r = orig.apply(this, arguments);
+        const p = new URLSearchParams(location.search);
+        const want = p.get('day');
+        activeFilterState.day = ['Weekdays', 'Saturday', 'Sunday'].includes(want) ? want : todayBand();
+        if (pinStarred()) activeFilterState.starred = 'ALL';
+        return r;
+    });
+    // Favourites first inside each band.
+    wrap('sortBusScheduleRowsWithinBand', (orig) => function (list) {
+        const sorted = orig.apply(this, arguments);
+        if (!pinStarred()) return sorted;
+        const star = (row) => (isBusRouteStarred(getBusRouteStarKey(row)) ? 0 : 1);
+        return sorted.map((row, i) => ({ row, i })).sort((a, b) => star(a.row) - star(b.row) || a.i - b.i).map((x) => x.row);
+    });
+    wrap('setLayout', (orig) => function () {
+        const args = arguments;
+        let result;
+        if (window.RK) window.RK.transition(() => { result = orig.apply(this, args); });
+        else result = orig.apply(this, args);
+        return result;
+    });
+    // Runs near the end of boot: deep links + one-time UI.
+    wrap('startStandaloneLiveClock', (orig) => function () {
+        const r = orig.apply(this, arguments);
+        if (!startStandaloneLiveClock.__bxBooted) {
+            startStandaloneLiveClock.__bxBooted = true;
+            setTimeout(afterBoot, 0);
+        }
+        return r;
+    });
+
+    /* ---------------- Settings ---------------- */
+    function pinStarred() {
+        return store.get('bx-pin-starred', '1') === '1';
+    }
+    function applyPinUi() {
+        document.body.classList.toggle('bx-pin-starred', pinStarred());
+    }
+    function applyZoom() {
+        const allow = store.get('bx-allow-zoom', '1') === '1';
+        const meta = document.querySelector('meta[name="viewport"]');
+        if (meta) {
+            meta.setAttribute('content', allow
+                ? 'width=device-width, initial-scale=1.0'
+                : 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');
+        }
+    }
+    const SCALES = [0.9, 1, 1.1, 1.2, 1.35, 1.5];
+    function applyTextScale() {
+        const s = Number(store.get('bx-text-scale', '1')) || 1;
+        document.documentElement.style.setProperty('--bx-scale', String(s));
+        document.body.classList.toggle('bx-scaled', s !== 1);
+    }
+    function stepTextScale(dir) {
+        const cur = Number(store.get('bx-text-scale', '1')) || 1;
+        let i = SCALES.findIndex((x) => Math.abs(x - cur) < 0.001);
+        if (i < 0) i = 1;
+        i = Math.max(0, Math.min(SCALES.length - 1, i + dir));
+        store.set('bx-text-scale', String(SCALES[i]));
+        applyTextScale();
+        const out = document.getElementById('bx-scale-val');
+        if (out) out.textContent = `${Math.round(SCALES[i] * 100)}%`;
+    }
+
+    /* Classic: every control in the header (today's layout). Compact: view, columns, layout and print in one View menu. */
+    const MOVABLE = ['layout-toggles', 'table-cols-wrap', 'list-layout-wrap', 'master-print'];
+    const homes = {};
+    function applyControlsMode() {
+        const compact = store.get('bx-controls', 'classic') === 'compact';
+        document.body.classList.toggle('bx-compact-controls', compact);
+        let menuWrap = document.getElementById('bx-view-menu');
+        const actions = document.querySelector('.header-view-actions');
+        if (compact) {
+            if (!menuWrap && actions) {
+                menuWrap = document.createElement('div');
+                menuWrap.id = 'bx-view-menu';
+                menuWrap.className = 'bx-view-menu';
+                menuWrap.innerHTML = '<button type="button" class="about-info-btn bx-view-btn" aria-haspopup="true" aria-expanded="false" title="View options">View ▾</button><div class="bx-view-pop" hidden></div>';
+                actions.insertBefore(menuWrap, actions.firstChild);
+                const btn = menuWrap.querySelector('.bx-view-btn');
+                const pop = menuWrap.querySelector('.bx-view-pop');
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    pop.hidden = !pop.hidden;
+                    btn.setAttribute('aria-expanded', String(!pop.hidden));
+                });
+                document.addEventListener('click', (e) => {
+                    if (!menuWrap.contains(e.target)) {
+                        pop.hidden = true;
+                        btn.setAttribute('aria-expanded', 'false');
+                    }
+                });
+            }
+            const pop = menuWrap && menuWrap.querySelector('.bx-view-pop');
+            MOVABLE.forEach((id) => {
+                const node = document.getElementById(id);
+                if (!node || !pop || pop.contains(node)) return;
+                if (!homes[id]) {
+                    const mark = document.createComment(`bx-home-${id}`);
+                    node.parentNode.insertBefore(mark, node);
+                    homes[id] = mark;
+                }
+                pop.appendChild(node);
+            });
+        } else {
+            MOVABLE.forEach((id) => {
+                const node = document.getElementById(id);
+                const mark = homes[id];
+                if (node && mark && mark.parentNode) mark.parentNode.insertBefore(node, mark.nextSibling);
+            });
+            if (menuWrap) menuWrap.remove();
+        }
+    }
+
+    function settingsHtml() {
+        const scale = Number(store.get('bx-text-scale', '1')) || 1;
+        const compact = store.get('bx-controls', 'classic') === 'compact';
+        return busSettingsGroupHtml('bx-display', 'Display & accessibility', `
+            <div class="bx-settings">
+                <div class="bus-settings-row"><span>Theme</span><div id="bx-theme"></div></div>
+                <label class="bus-settings-check"><input id="bx-allow-zoom" type="checkbox"${store.get('bx-allow-zoom', '1') === '1' ? ' checked' : ''}/> <span>Allow pinch zoom</span></label>
+                <div class="bus-settings-row"><span>Text size</span>
+                    <button type="button" class="bx-step" data-bx-scale="-1" aria-label="Smaller text">A−</button>
+                    <output id="bx-scale-val">${Math.round(scale * 100)}%</output>
+                    <button type="button" class="bx-step" data-bx-scale="1" aria-label="Larger text">A+</button>
+                </div>
+                <div class="bus-settings-row"><span>Controls</span>
+                    <label class="bus-settings-check"><input type="radio" name="bx-controls" value="classic"${compact ? '' : ' checked'}/> <span>Classic</span></label>
+                    <label class="bus-settings-check"><input type="radio" name="bx-controls" value="compact"${compact ? ' checked' : ''}/> <span>Compact</span></label>
+                </div>
+                <label class="bus-settings-check"><input id="bx-pin" type="checkbox"${pinStarred() ? ' checked' : ''}/> <span>Pin starred routes to the top</span></label>
+                ${holidayToday() ? `<p class="bus-settings-hint">Today is a public holiday (${escapeHtml(holidayToday())}): the Sunday timetable is selected.</p>` : ''}
+            </div>`);
+    }
+    wrap('openBusSettingsPopup', (orig) => function () {
+        const r = orig.apply(this, arguments);
+        const body = document.querySelector('.bus-settings-body');
+        if (body && !body.querySelector('.bx-settings')) {
+            const kicker = body.querySelector('.standalone-about-kicker');
+            const holder = document.createElement('div');
+            holder.innerHTML = settingsHtml();
+            const group = holder.firstElementChild;
+            if (kicker && kicker.nextSibling) body.insertBefore(group, kicker.nextSibling);
+            else body.appendChild(group);
+            if (window.RK) window.RK.themeControl(document.getElementById('bx-theme'));
+            body.querySelector('#bx-allow-zoom').addEventListener('change', (e) => {
+                store.set('bx-allow-zoom', e.target.checked ? '1' : '0');
+                applyZoom();
+            });
+            body.querySelectorAll('[data-bx-scale]').forEach((b) => b.addEventListener('click', () => stepTextScale(Number(b.dataset.bxScale))));
+            body.querySelectorAll('input[name="bx-controls"]').forEach((radio) => radio.addEventListener('change', () => {
+                store.set('bx-controls', radio.value);
+                applyControlsMode();
+            }));
+            body.querySelector('#bx-pin').addEventListener('change', (e) => {
+                store.set('bx-pin-starred', e.target.checked ? '1' : '0');
+                applyPinUi();
+                if (e.target.checked) activeFilterState.starred = 'ALL';
+                filterAndRenderEngine();
+            });
+        }
+        return r;
+    });
+
+    /* ---------------- Stops near me ---------------- */
+    let stationsPromise = null;
+    function loadStations() {
+        if (!stationsPromise) {
+            stationsPromise = fetch('src/data/bus_stations.json').then((r) => r.json()).catch(() => []);
+        }
+        return stationsPromise;
+    }
+    function distanceM(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const toRad = (x) => (x * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(a));
+    }
+    function showNearMe() {
+        const drawer = (html) => openStandaloneDrawer({ cardClass: 'bx-near-card', bodyHtml: `<div class="bx-near"><p class="standalone-about-kicker">Stops near me</p>${html}</div>` });
+        if (!navigator.geolocation) {
+            drawer('<p>Location is not available in this browser.</p>');
+            return;
+        }
+        drawer('<p class="bx-muted">Finding your location…</p>');
+        navigator.geolocation.getCurrentPosition(async (pos) => {
+            const { latitude, longitude } = pos.coords;
+            const stations = await loadStations();
+            const near = stations
+                .filter((s) => Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lon)))
+                .map((s) => ({ ...s, d: distanceM(latitude, longitude, Number(s.lat), Number(s.lon)) }))
+                .sort((a, b) => a.d - b.d)
+                .slice(0, 8);
+            if (!near.length) {
+                drawer('<p>No stops found.</p>');
+                return;
+            }
+            const rows = near.map((s, i) => {
+                const walk = Math.max(1, Math.round(s.d / 80));
+                const dist = s.d < 1000 ? `${Math.round(s.d)} m` : `${(s.d / 1000).toFixed(1)} km`;
+                return `<li><button type="button" class="bx-near-item" data-i="${i}">
+                    <span class="bx-near-name">${escapeHtml(s.name || s.code || 'Stop')}</span>
+                    <span class="bx-near-meta">${escapeHtml(dist)} · ${walk} min walk · ${escapeHtml(String(s.type || '').toUpperCase())}</span>
+                </button></li>`;
+            }).join('');
+            drawer(`<ol class="bx-near-list">${rows}</ol><p class="bus-settings-hint">Tap a stop to see it on the map.</p>`);
+            document.querySelectorAll('.bx-near-item').forEach((btn) => btn.addEventListener('click', () => {
+                const s = near[Number(btn.dataset.i)];
+                closeModalEngine({ target: document.getElementById('lightbox'), currentTarget: document.getElementById('lightbox') });
+                if (typeof currentLayoutMode !== 'undefined' && currentLayoutMode !== 'map') toggleMapLayout();
+                setTimeout(() => {
+                    try { if (leafletMap) leafletMap.setView([Number(s.lat), Number(s.lon)], 17); } catch (e) { /* map not ready */ }
+                }, 600);
+            }));
+        }, (err) => {
+            drawer(`<p>Location was not shared (${escapeHtml(err.message || 'denied')}). Allow location for this site and try again.</p>`);
+        }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+    }
+
+    /* ---------------- Data stamp ---------------- */
+    function stampData() {
+        fetch('src/data/bus_schedule.json', { method: 'HEAD', cache: 'no-cache' })
+            .then((r) => {
+                const lm = r.headers.get('last-modified');
+                if (lm && window.RK) window.RK.dataStamp(document.getElementById('bx-updated'), new Date(lm).toISOString(), 'Timetable updated');
+            })
+            .catch(() => {});
+    }
+
+    function afterBoot() {
+        const p = new URLSearchParams(location.search);
+        const q = p.get('q');
+        const input = document.getElementById('app-search');
+        if (q && input) {
+            input.value = q;
+            try { handleSearchInput(); } catch (e) { /* ignore */ }
+        }
+        if (activeFilterState.day !== todayBand() && !p.get('day')) {
+            activeFilterState.day = todayBand();
+            filterAndRenderEngine();
+        }
+        applyControlsMode();
+        stampData();
+        if (window.RK) {
+            window.RK.switcher(document.getElementById('bx-apps'), 'bus');
+            window.RK.whatsNew('bus', '2026.11', 'next-bus countdowns, today’s day picked automatically, stops near me, text size and dark mode in Settings.');
+        }
+        setInterval(refreshAll, 60 * 1000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) refreshAll();
+        });
+    }
+
+    // Early, before boot renders.
+    applyZoom();
+    document.addEventListener('DOMContentLoaded', () => {
+        applyTextScale();
+        applyPinUi();
+        document.getElementById('bx-near-btn')?.addEventListener('click', showNearMe);
+    });
+})();

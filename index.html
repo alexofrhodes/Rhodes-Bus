@@ -2,8 +2,8 @@
 <html lang="en" class="standalone-bus-root">
 <head>
     <meta charset="UTF-8"/>
-    <meta name="app-version" content="5617f687"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+    <meta name="app-version" content="3fe9a45f"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <meta name="theme-color" content="#0f766e"/>
     <meta name="description" content="Rhodes bus schedule and stations map. Installable offline app."/>
     <meta name="apple-mobile-web-app-capable" content="yes"/>
@@ -11,17 +11,28 @@
     <meta name="apple-mobile-web-app-title" content="Bus Schedule"/>
     <title>Bus Schedule</title>
     <link rel="manifest" href="manifest.webmanifest"/>
-    <link rel="icon" type="image/png" href="logos/LOGO.png"/>
-    <link rel="apple-touch-icon" href="logos/LOGO.png"/>
+    <link rel="icon" type="image/png" href="src/assets/icons/icon-192.png"/>
+    <link rel="apple-touch-icon" href="src/assets/icons/icon-192.png"/>
 
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css"/>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css"/>
+    <link rel="stylesheet" href="src/vendor/rhodes-kit/rk.css"/>
+    <script src="src/vendor/rhodes-kit/rk.js"></script>
+    <script>
+        /* Local copy first (works offline); CDN only if the local file is missing — run _shared/vendor-libs.ps1 once. */
+        window.__vendorFallback = function (el, url) {
+            el.onerror = null;
+            if (el.tagName === 'LINK') { el.href = url; return; }
+            var s = document.createElement('script'); s.src = url; document.head.appendChild(s);
+        };
+    </script>
+    <link rel="stylesheet" href="src/vendor/leaflet/leaflet.css"/>
+    <link rel="stylesheet" href="src/vendor/leaflet.markercluster/MarkerCluster.css" onerror="__vendorFallback(this,'https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css')"/>
+    <link rel="stylesheet" href="src/vendor/leaflet.markercluster/MarkerCluster.Default.css" onerror="__vendorFallback(this,'https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css')"/>
     <link rel="stylesheet" href="src/css/styles.css"/>
+    <link rel="stylesheet" href="src/css/bus-extras.css"/>
 
-    <script src="https://unpkg.com/masonry-layout@4.2.2/dist/masonry.pkgd.min.js" defer></script>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
-    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js" defer></script>
+    <script src="src/vendor/masonry/masonry.pkgd.min.js" defer onerror="__vendorFallback(this,'https://unpkg.com/masonry-layout@4.2.2/dist/masonry.pkgd.min.js')"></script>
+    <script src="src/vendor/leaflet/leaflet.js" defer></script>
+    <script src="src/vendor/leaflet.markercluster/leaflet.markercluster.js" defer onerror="__vendorFallback(this,'https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js')"></script>
 
     <script>window.__STANDALONE_BUS__ = true;</script>
     <script src="src/js/data/DataProvider.js" defer></script>
@@ -32,6 +43,9 @@
     <script src="src/js/views/tableView.js" defer></script>
     <script src="src/js/clockTimePicker.js" defer></script>
     <script src="src/js/app.js" defer></script>
+    <script src="src/js/print.js" defer></script>
+    <script src="src/js/map.js" defer></script>
+    <script src="src/js/bus-extras.js" defer></script>
 </head>
 <body class="standalone-bus">
 
@@ -41,9 +55,10 @@
                 <div class="header-top-row">
                     <div class="header-left">
                         <span class="brand-bus" title="Bus Schedule">
-                            <img class="brand-logo" src="logos/LOGO.png" alt="Bus Schedule" width="28" height="28"/>
+                            <img class="brand-logo" src="logos/LOGO.webp" alt="Bus Schedule" width="28" height="28"/>
                         </span>
                         <h1 id="canvas-title" class="sr-only">Bus Schedule</h1>
+                        <span id="bx-apps" class="bx-apps"></span>
                     </div>
                     <div class="header-view-switch">
                         <div id="layout-toggles" class="compact-toggle-group"></div>
@@ -82,6 +97,7 @@
                                 <rect x="6" y="14" width="12" height="8"></rect>
                             </svg>
                         </button>
+                        <button id="bx-near-btn" class="about-info-btn bx-near-btn" type="button" title="Stops near me" aria-label="Stops near me">⌖</button>
                         <button id="bus-settings-btn" class="about-info-btn" type="button" title="Settings" aria-label="Settings">⚙</button>
                         <button id="signs-info-btn" class="about-info-btn" type="button" title="Help — route numbers &amp; links" aria-label="Help">i</button>
                         <button id="about-info-btn" class="about-info-btn" type="button" title="About" aria-label="About">?</button>
@@ -118,7 +134,7 @@
 
             <section class="view-canvas">
                 <div id="inline-filter-pills" class="inline-filter-pills"></div>
-                <div id="view-cards" class="view-container"></div>
+                <div id="view-cards" class="view-container"><div class="rk-skel" aria-busy="true" aria-label="Loading"><div class="rk-skel-row" style="width:70%"></div><div class="rk-skel-row" style="width:55%"></div><div class="rk-skel-row" style="width:80%"></div><div class="rk-skel-row" style="width:62%"></div><div class="rk-skel-row" style="width:74%"></div></div></div>
                 <div id="view-list" class="view-container bus-list-view" style="display:none;"></div>
                 <div id="view-table" class="view-container" style="display:none;"></div>
                 <div id="view-map" class="view-container" style="display:none;">
@@ -131,6 +147,7 @@
 
     <footer id="live-info-bar" class="live-info-bar" aria-label="Date">
         <div id="live-datetime" class="live-datetime" aria-live="polite"></div>
+        <div id="bx-updated" class="rk-stamp bx-updated" hidden></div>
     </footer>
 
     <button id="scroll-top-fab" class="scroll-top-fab" type="button" aria-label="Scroll to top">↑</button>

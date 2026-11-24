@@ -1,0 +1,124 @@
+/* Rhodes Bus — extras (plan 2026-11). Loaded after styles.css. */
+
+/* Text size setting */
+body.bx-scaled { zoom: var(--bx-scale, 1); }
+
+/* Next departures on each route */
+.bx-next {
+    display: block;
+    font-size: 12px;
+    color: var(--primary, #0f766e);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+}
+.bx-next strong { font-weight: 700; }
+.bx-next.is-soon strong { color: #b45309; }
+.bx-next.is-none { color: #94a3b8; }
+.bx-next-card { margin: 0 0 6px; }
+.bx-ex { color: #b45309; font-weight: 600; }
+
+.bus-pill.bx-is-next,
+.bus-table-time.bx-is-next {
+    outline: 2px solid #f59e0b;
+    outline-offset: 1px;
+    font-weight: 700;
+}
+
+.bx-row-extra {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 12px;
+}
+.bx-last strong { color: var(--primary, #0f766e); }
+.bx-share {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font: inherit;
+    cursor: pointer;
+    min-height: 32px;
+}
+
+/* Favourites pinned: the starred-only toggle is replaced by pinning */
+body.bx-pin-starred #starred-filter-btn { display: none; }
+
+/* Labels on the two time boxes */
+.clock-time-trigger[data-label]::before {
+    content: attr(data-label) " ";
+    opacity: 0.65;
+    font-size: 0.85em;
+}
+
+/* Compact controls: View menu */
+.bx-view-menu { position: relative; display: inline-flex; }
+.bx-view-btn { width: auto !important; padding: 0 10px !important; font-size: 12px !important; }
+.bx-view-pop {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 1200;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 10px;
+    min-width: 220px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+}
+.bx-view-pop[hidden] { display: none; }
+
+/* Settings additions */
+.bx-settings { display: grid; gap: 10px; }
+.bx-settings .bus-settings-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bx-settings .rk-seg { color: var(--primary, #0f766e); }
+.bx-step {
+    min-width: 40px;
+    min-height: 36px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
+/* Stops near me */
+.bx-near-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.bx-near-item {
+    width: 100%;
+    text-align: left;
+    display: grid;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+.bx-near-item:hover { border-color: var(--primary, #0f766e); }
+.bx-near-name { font-weight: 700; }
+.bx-near-meta, .bx-muted { font-size: 12px; color: #64748b; }
+
+/* Apps switcher + data stamp */
+.bx-apps { display: inline-flex; align-items: center; margin-left: 4px; }
+.bx-updated { margin-left: auto; padding-left: 12px; }
+.live-info-bar { display: flex; align-items: center; }
+
+/* Touch targets */
+@media (pointer: coarse) {
+    .about-info-btn, .map-toggle-btn, .print-mini-btn, .cols-toggle-btn,
+    .dest-picker-btn, .starred-filter-btn, .bx-share, .bx-step {
+        min-height: 44px;
+        min-width: 44px;
+    }
+}
+
+/* Skeleton inside the first view until data arrives */
+#view-cards > .rk-skel { padding: 16px; }
