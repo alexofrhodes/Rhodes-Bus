@@ -131,7 +131,7 @@
         const everyDay = !row.day || String(row.day).toLowerCase() === 'all';
         if (row.onlyDays && row.onlyDays.length && everyDay) parts.push(`${row.onlyDays.join('/')} only`);
         const marked = hasMark(row, 'nosaturday') || hasMark(row, 'monday');
-        if (hasMark(row, 'nosaturday')) parts.push('* not on Saturday');
+        if (hasMark(row, 'nosaturday')) parts.push(typeof timeMarkTitle === 'function' ? timeMarkTitle('nosaturday') : '* not on Saturday');
         if (hasMark(row, 'monday')) parts.push('M Mondays only');
         if (!marked && row.exceptDays && row.exceptDays.length) parts.push(`some times not ${row.exceptDays.join('/')}`);
         return parts.join(' · ');

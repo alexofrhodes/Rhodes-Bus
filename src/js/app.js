@@ -814,18 +814,33 @@ function formatBusDayLabel(day, region) {
     return value;
 }
 
+/**
+ * KTEL prints "*" for whichever day the season's sheet leaves out: winter Mon-Sat sheets use
+ * "* not on Saturday", summer all-week sheets "* not on Sunday" (and "**" Mon-Fri only).
+ * The other one, when the app works it out itself (combined East table), gets "†".
+ */
+let busStarCache = { ds: null, mark: 'nosunday' };
+function busStarMark() {
+    if (busStarCache.ds !== activeDataset) {
+        const winter = (activeDataset || []).some((row) =>
+            [row.timesOutMarks, row.timesBackMarks].some((m) => m && Object.values(m).includes('nosaturday')));
+        busStarCache = { ds: activeDataset, mark: winter ? 'nosaturday' : 'nosunday' };
+    }
+    return busStarCache.mark;
+}
+
 function timeMarkTitle(mark) {
-    if (mark === 'nosunday') return '† not on Sunday';
+    if (mark === 'nosunday') return `${timeMarkGlyph(mark)} not on Sunday`;
     if (mark === 'weekdays') return '** Mon–Fri only';
-    if (mark === 'nosaturday') return '* not on Saturday';
+    if (mark === 'nosaturday') return `${timeMarkGlyph(mark)} not on Saturday`;
     if (mark === 'monday') return 'M Mondays only';
     return '';
 }
 
 function timeMarkGlyph(mark) {
-    if (mark === 'nosunday') return '†';
+    if (mark === 'nosunday') return busStarMark() === 'nosunday' ? '*' : '†';
     if (mark === 'weekdays') return '**';
-    if (mark === 'nosaturday') return '*';
+    if (mark === 'nosaturday') return busStarMark() === 'nosaturday' ? '*' : '†';
     if (mark === 'monday') return 'M';
     return '';
 }
@@ -892,7 +907,10 @@ function busMarksLegendText(rows) {
         const m = getTimeMarksForBusRow(row);
         [m.out, m.back].forEach((map) => Object.values(map || {}).forEach((v) => used.add(v)));
     });
-    return BUS_MARK_ORDER.filter((k) => used.has(k)).map((k) => timeMarkTitle(k)).join(' · ');
+    const rank = { '*': 0, '**': 1, '†': 2, M: 3 };
+    return BUS_MARK_ORDER.filter((k) => used.has(k))
+        .sort((x, y) => (rank[timeMarkGlyph(x)] ?? 9) - (rank[timeMarkGlyph(y)] ?? 9))
+        .map((k) => timeMarkTitle(k)).join(' · ');
 }
 function busMarksLegendHtml(row) {
     const text = busMarksLegendText([row]);
@@ -4731,13 +4749,13 @@ function mergeEastDestinationRowsForTable(rows) {
         if (c && !commentParts.includes(c)) commentParts.push(c);
     });
     if (Object.values(timesOutMarks).includes('nosunday') || Object.values(timesBackMarks).includes('nosunday')) {
-        if (!commentParts.some((c) => c.includes('not on Sunday'))) commentParts.push('† not on Sunday');
+        if (!commentParts.some((c) => c.includes('not on Sunday'))) commentParts.push(timeMarkTitle('nosunday'));
     }
     if (Object.values(timesOutMarks).includes('weekdays') || Object.values(timesBackMarks).includes('weekdays')) {
         if (!commentParts.some((c) => c.includes('Mon-Fri') || c.includes('Mon–Fri'))) commentParts.push('** Mon–Fri only');
     }
     if (Object.values(timesOutMarks).includes('nosaturday') || Object.values(timesBackMarks).includes('nosaturday')) {
-        if (!commentParts.some((c) => /not on Saturday|except Saturday/i.test(c))) commentParts.push('* not on Saturday');
+        if (!commentParts.some((c) => /not on Saturday|except Saturday/i.test(c))) commentParts.push(timeMarkTitle('nosaturday'));
     }
     const sourceUrl = list.map((row) => String(row.sourceUrl || '').trim()).find((u) => /^https?:\/\//i.test(u)) || preferred.sourceUrl || '';
 
