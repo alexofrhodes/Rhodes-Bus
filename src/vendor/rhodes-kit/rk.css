@@ -98,9 +98,14 @@ html[data-rk-theme="dark"] .rk-keep-colors [style*="background-image"] { filter:
   background: #fff; color: #111; border: 1px solid rgba(0,0,0,.12); border-radius: 10px;
   box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 4px; display: grid;
 }
-.rk-apps-menu a, .rk-apps-menu a:visited { color: #111; text-decoration: none; padding: 10px 12px; border-radius: 6px; font: 14px var(--rk-font); }
-.rk-apps-menu a:hover { background: rgba(15,118,110,.1); }
-.rk-apps-menu a[aria-current] { font-weight: 700; color: #0f766e; }
+/* !important: site headers often colour their links white; the menu is always a light card
+   (dark theme inverts it with the rest of the page). */
+.rk-apps .rk-apps-menu a, .rk-apps .rk-apps-menu a:visited {
+  color: #111 !important; background: transparent; text-decoration: none; padding: 10px 12px; border-radius: 6px;
+  font: 14px var(--rk-font); text-shadow: none;
+}
+.rk-apps .rk-apps-menu a:hover { background: rgba(15,118,110,.1); }
+.rk-apps .rk-apps-menu a[aria-current] { font-weight: 700; color: #0f766e !important; }
 
 .rk-stamp { font: 12px var(--rk-font); opacity: 0.75; }
 
