@@ -1,4 +1,4 @@
-/* Rhodes kit — shared UI helpers for Rhodes-Bus, Rhodes-Port, RhodesGuide, Hotspots.
+/* Rhodes kit — shared UI helpers for Rhodes-Bus, Rhodes-Port, RhodesGuide, Rhodes Events, Hotspots.
    Plain script (no modules). Load in <head> without defer so the theme applies before paint. */
 (function () {
   'use strict';
@@ -14,6 +14,8 @@
   /* ---------- Theme: auto | light | dark ---------- */
   var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   function applyTheme() {
+    // A site with its own light/dark CSS (Rhodes Events) opts out with <html data-rk-own-theme>.
+    if (document.documentElement.hasAttribute('data-rk-own-theme')) return;
     var pref = store.get('rk-theme', 'auto');
     var dark = pref === 'dark' || (pref === 'auto' && mq && mq.matches);
     document.documentElement.setAttribute('data-rk-theme', dark ? 'dark' : 'light');
@@ -148,6 +150,7 @@
     { key: 'bus', label: 'Bus', url: 'https://alexofrhodes.github.io/Rhodes-Bus/' },
     { key: 'ferries', label: 'Ferries', url: 'https://alexofrhodes.github.io/Rhodes-Port/ferries.html' },
     { key: 'guide', label: 'Guide', url: 'https://alexofrhodes.github.io/RhodesGuide/' },
+    { key: 'events', label: 'Events', url: 'https://alexofrhodes.github.io/Rhodes-Events/' },
   ];
   RK.switcher = function (el, current) {
     if (!el) return;
