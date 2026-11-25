@@ -2,8 +2,8 @@
    App shell and timetables: answer from cache at once, refresh in the background
    (stale-while-revalidate). Cache names carry content hashes written by
    scripts/sync_sw_version.py, so a new deploy replaces the old caches. */
-const APP_CACHE = 'standalone-bus-app-67d90792';
-const DATA_CACHE = 'standalone-bus-data-898832da';
+const APP_CACHE = 'standalone-bus-app-2ca41a12';
+const DATA_CACHE = 'standalone-bus-data-e68da09f';
 const LIB_CACHE = 'standalone-bus-libs-v1'; // CDN fallbacks, kept across deploys
 
 const APP_SHELL = [

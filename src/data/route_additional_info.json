@@ -209,9 +209,17 @@
     },
     {
       "from": "Rodos",
-      "to": "Pastida - Maritsa",
-      "km": 15,
-      "minutes": 23,
+      "to": "Pastida",
+      "km": 13,
+      "minutes": 20,
+      "price": "",
+      "notes": ""
+    },
+    {
+      "from": "Rodos",
+      "to": "Maritsa",
+      "km": 17,
+      "minutes": 26,
       "price": "",
       "notes": "",
       "stops": [

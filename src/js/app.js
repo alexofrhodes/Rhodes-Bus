@@ -818,6 +818,7 @@ function timeMarkTitle(mark) {
     if (mark === 'nosunday') return '† not on Sunday';
     if (mark === 'weekdays') return '** Mon–Fri only';
     if (mark === 'nosaturday') return '* not on Saturday';
+    if (mark === 'monday') return 'M Mondays only';
     return '';
 }
 
@@ -825,6 +826,7 @@ function timeMarkGlyph(mark) {
     if (mark === 'nosunday') return '†';
     if (mark === 'weekdays') return '**';
     if (mark === 'nosaturday') return '*';
+    if (mark === 'monday') return 'M';
     return '';
 }
 
@@ -841,7 +843,9 @@ function formatBusTimePillHtml(time, { inbound = false, mark = '', asTable = fal
         grey ? 'passed-grey' : '',
         mark === 'nosunday' ? 'is-nosunday' : '',
         mark === 'weekdays' ? 'is-weekdays-only' : '',
-        mark === 'nosaturday' ? 'is-nosaturday' : ''
+        mark === 'nosaturday' ? 'is-nosaturday' : '',
+        mark === 'monday' ? 'is-mononly' : '',
+        glyph ? 'has-mark' : ''
     ].filter(Boolean).join(' ');
     const markHtml = glyph
         ? `<sup class="bus-time-mark" title="${escapeAttr(title)}">${escapeHtml(glyph)}</sup>`
@@ -878,6 +882,21 @@ function getTimeMarksForBusRow(row) {
         out: row?.timesOutMarks || {},
         back: row?.timesBackMarks || {}
     };
+}
+
+const BUS_MARK_ORDER = ['nosaturday', 'weekdays', 'nosunday', 'monday'];
+/** "* not on Saturday · M Mondays only" for the marks used by these rows. */
+function busMarksLegendText(rows) {
+    const used = new Set();
+    (rows || []).forEach((row) => {
+        const m = getTimeMarksForBusRow(row);
+        [m.out, m.back].forEach((map) => Object.values(map || {}).forEach((v) => used.add(v)));
+    });
+    return BUS_MARK_ORDER.filter((k) => used.has(k)).map((k) => timeMarkTitle(k)).join(' · ');
+}
+function busMarksLegendHtml(row) {
+    const text = busMarksLegendText([row]);
+    return text ? `<div class="bus-marks-legend">${escapeHtml(text)}</div>` : '';
 }
 
 function rowHasVisibleBusTimes(row) {
@@ -4236,6 +4255,7 @@ function buildBusListScheduleHtml(row) {
         </div>` : '';
     return `
         ${dirsHtml}
+        ${busMarksLegendHtml(row)}
         ${metaFooter}
         ${commentsHtml}`;
 }
@@ -4554,6 +4574,7 @@ function buildBusScheduleCardElement(row, { forDrawer = false } = {}) {
                     ${backPills}
                 </div>` : ''}
             </div>` : ''}
+            ${busMarksLegendHtml(row)}
             ${metaFooter}
             ${buildBusNotesWithSourceHtml(row)}
         </div>`;
@@ -4784,7 +4805,7 @@ function getBusScheduleTableSections(rows) {
                 title: `${getBusRegionSectionLabel(regionKey)} · ${getBusDayBandSectionLabel(regionKey, 'weekdays')}`,
                 bandClass: 'east',
                 regionKey: 'east',
-                legend: '* not on Saturday · ** Mon–Fri only · † not on Sunday',
+                legend: busMarksLegendText(collapseEastRowsForTable(regionRows)) || ' ',
                 rows: collapseEastRowsForTable(regionRows)
             });
             return;
@@ -6139,8 +6160,9 @@ function buildBusScheduleRegionTableSection(title, rows, bandClass, { includeSta
         const cls = printColClass(column);
         return `<th class="${cls}">${escapeHtml(column.label || '')}</th>`;
     }).join('');
-    const legendHtml = legend
-        ? `<div class="bus-table-band-legend">${escapeHtml(legend)}</div>`
+    const shownLegend = String(legend || '').trim() || busMarksLegendText(rows);
+    const legendHtml = shownLegend
+        ? `<div class="bus-table-band-legend">${escapeHtml(shownLegend)}</div>`
         : '';
 
     if (!rows.length) {
@@ -6283,7 +6305,12 @@ function closeModalEngine(event) {
     document.getElementById('lightbox').style.display = 'none';
 }
 
-if ('serviceWorker' in navigator) {
+const IS_LOCAL_TEST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]sw=1/.test(location.search);
+if ('serviceWorker' in navigator && IS_LOCAL_TEST) {
+    // Local testing (_serve.bat): drop any old worker + caches so edits show on reload.
+    navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
+    if (window.caches) caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
+} else if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         const appVer = document.querySelector('meta[name="app-version"]')?.content || '1';
         const swUrl = `./service-worker.js?app=${encodeURIComponent(appVer)}`;

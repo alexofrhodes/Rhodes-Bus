@@ -127,3 +127,20 @@ body.bx-pin-starred #starred-filter-btn { display: none; }
 /* Times marked * (not on Saturday): struck through while the Saturday timetable is shown. */
 body[data-bx-saturday] .is-nosaturday { text-decoration: line-through; opacity: .45; }
 body[data-bx-saturday] .is-nosaturday .bus-time-mark { text-decoration: none; }
+
+/* Monday-only times (M) on Tue-Fri */
+body[data-bx-notmonday] .is-mononly { text-decoration: line-through; opacity: .45; }
+body[data-bx-notmonday] .is-mononly .bus-time-mark { text-decoration: none; }
+
+/* Time marks (* ** † M): a readable badge in the pill's corner, plus an amber underline. */
+.bus-pill.has-mark, .bus-table-time.has-mark { box-shadow: inset 0 -2px 0 #f59e0b; position: relative; }
+.bus-pill .bus-time-mark, .bus-table-time .bus-time-mark, .bus-table-time.is-pill .bus-time-mark {
+    position: absolute; top: -0.55em; right: -0.3em; font-size: 0.72em; font-weight: 800; line-height: 1;
+    padding: 1px 3px; border-radius: 4px; background: #fff7ed; color: #b45309; border: 1px solid #fdba74;
+    z-index: 1;
+}
+.bus-table-time .bus-time-mark, .bus-table-time.is-pill .bus-time-mark {
+    background: none; border: 0; padding: 0; top: -0.3em; right: 1px; font-size: 0.7em;
+}
+.bus-marks-legend { margin: 6px 0 2px; font-size: 0.78rem; color: #b45309; font-weight: 600; }
+.bus-table-band-legend { font-weight: 700; }

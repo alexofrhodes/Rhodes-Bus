@@ -110,16 +110,30 @@
         if (day === 'saturday') return true;
         return (!day || day === 'all') && todayBand() === 'Saturday';
     }
+    /** Weekday timetable for today on Tue–Fri: "M" (Mondays only) times are not running. */
+    function notMondayView() {
+        const day = String((window.activeFilterState || activeFilterState || {}).day || '').toLowerCase();
+        const dow = new Date().getDay();
+        return dow >= 2 && dow <= 5 && todayBand() === 'Weekdays' && (!day || day === 'all' || day === 'weekdays');
+    }
+    function markOffToday(mark) {
+        if (mark === 'nosaturday') return todayBand() === 'Saturday';
+        if (mark === 'monday') return new Date().getDay() !== 1 || !!holidayToday();
+        return false;
+    }
     function syncDayAttr() {
         document.body.toggleAttribute('data-bx-saturday', saturdayView());
+        document.body.toggleAttribute('data-bx-notmonday', notMondayView());
     }
     function exceptionNote(row) {
         const parts = [];
         // The day label already says e.g. "Tue-Thu"; only add "Mon only" when the label says every day.
         const everyDay = !row.day || String(row.day).toLowerCase() === 'all';
         if (row.onlyDays && row.onlyDays.length && everyDay) parts.push(`${row.onlyDays.join('/')} only`);
+        const marked = hasMark(row, 'nosaturday') || hasMark(row, 'monday');
         if (hasMark(row, 'nosaturday')) parts.push('* not on Saturday');
-        else if (row.exceptDays && row.exceptDays.length) parts.push(`some times not ${row.exceptDays.join('/')}`);
+        if (hasMark(row, 'monday')) parts.push('M Mondays only');
+        if (!marked && row.exceptDays && row.exceptDays.length) parts.push(`some times not ${row.exceptDays.join('/')}`);
         return parts.join(' · ');
     }
 
@@ -156,10 +170,9 @@
     function nextLineFor(row) {
         if (!viewingToday()) return null;
         if (!rowRunsToday(row)) return { text: 'Not running today', cls: 'is-none' };
-        const satToday = todayBand() === 'Saturday';
         const outMarks = row.timesOutMarks || {};
         const out = upcomingTimes(normalizeTimeList(row.timesOut || row.outbound || row.times || [])
-            .filter((t) => !(satToday && outMarks[t] === 'nosaturday')));
+            .filter((t) => !markOffToday(outMarks[t])));
         if (!out.length) return { text: 'No more departures today', cls: 'is-none' };
         const first = out[0];
         const soon = first.m - nowMinutes();
@@ -167,7 +180,9 @@
         return { text: `Next ${two}`, when: inText(soon), cls: soon <= 15 ? 'is-soon' : '', next: first.t };
     }
     function lastReturn(row) {
+        const backMarks = row.timesBackMarks || {};
         const back = normalizeTimeList(row.timesBack || row.inbound || row.returns || [])
+            .filter((t) => !(viewingToday() && markOffToday(backMarks[t])))
             .map((t) => ({ t, m: minutesOf(t) }))
             .filter((x) => x.m != null && x.m >= 4 * 60) // ignore after-midnight runs
             .sort((a, b) => a.m - b.m);

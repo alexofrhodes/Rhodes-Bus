@@ -641,7 +641,36 @@
   },
   {
     "from": "Rodos",
-    "to": "Pastida - Maritsa",
+    "to": "Pastida",
+    "price": "",
+    "region": "West",
+    "day": "Mon-Fri",
+    "timesOut": [
+      "05:30",
+      "06:40",
+      "08:00",
+      "11:15",
+      "12:50",
+      "15:00",
+      "19:45",
+      "21:15"
+    ],
+    "timesBack": [
+      "06:05",
+      "07:10",
+      "08:30",
+      "11:50",
+      "13:30",
+      "15:35",
+      "20:20",
+      "21:50"
+    ],
+    "comments": "Same bus: Rodos → Pastida → Maritsa",
+    "sourceUrl": "https://www.rhodes.gr/wp-content/uploads/2026/11/Δ.Ε.Σ.-ΡΟΔΑ-ΔΡΟΜΟΛΟΓΙΑ-ΔΥΤΙΚΗΣ-ΠΛΕΥΡΑΣ-ΔΕΥΤΕΡA-ΠΑΡΑΣΚΕΥΗ-09.11.2026-Α3.pdf"
+  },
+  {
+    "from": "Rodos",
+    "to": "Maritsa",
     "price": "",
     "region": "West",
     "day": "Mon-Fri",
@@ -657,23 +686,15 @@
     ],
     "timesBack": [
       "06:00",
-      "06:05",
       "07:05",
-      "07:10",
-      "08:30",
       "08:40",
-      "11:50",
       "11:55",
-      "13:30",
       "13:40",
-      "15:35",
       "15:40",
-      "20:20",
       "20:30",
-      "21:50",
       "21:55"
     ],
-    "comments": "",
+    "comments": "Same bus: Rodos → Pastida → Maritsa",
     "sourceUrl": "https://www.rhodes.gr/wp-content/uploads/2026/11/Δ.Ε.Σ.-ΡΟΔΑ-ΔΡΟΜΟΛΟΓΙΑ-ΔΥΤΙΚΗΣ-ΠΛΕΥΡΑΣ-ΔΕΥΤΕΡA-ΠΑΡΑΣΚΕΥΗ-09.11.2026-Α3.pdf"
   },
   {
@@ -999,8 +1020,11 @@
       "07:00",
       "07:30"
     ],
-    "comments": "ONLY EVERY MONDAY",
-    "sourceUrl": "https://www.rhodes.gr/wp-content/uploads/2026/11/Δ.Ε.Σ.-ΡΟΔΑ-ΔΡΟΜΟΛΟΓΙΑ-ΔΥΤΙΚΗΣ-ΠΛΕΥΡΑΣ-ΔΕΥΤΕΡA-ΠΑΡΑΣΚΕΥΗ-09.11.2026-Α3.pdf"
+    "comments": "",
+    "sourceUrl": "https://www.rhodes.gr/wp-content/uploads/2026/11/Δ.Ε.Σ.-ΡΟΔΑ-ΔΡΟΜΟΛΟΓΙΑ-ΔΥΤΙΚΗΣ-ΠΛΕΥΡΑΣ-ΔΕΥΤΕΡA-ΠΑΡΑΣΚΕΥΗ-09.11.2026-Α3.pdf",
+    "timesBackMarks": {
+      "07:30": "monday"
+    }
   },
   {
     "from": "Rodos",
@@ -1063,8 +1087,11 @@
       "07:25",
       "08:00"
     ],
-    "comments": "ONLY EVERY MONDAY",
-    "sourceUrl": "https://www.rhodes.gr/wp-content/uploads/2026/11/Δ.Ε.Σ.-ΡΟΔΑ-ΔΡΟΜΟΛΟΓΙΑ-ΔΥΤΙΚΗΣ-ΠΛΕΥΡΑΣ-ΔΕΥΤΕΡA-ΠΑΡΑΣΚΕΥΗ-09.11.2026-Α3.pdf"
+    "comments": "",
+    "sourceUrl": "https://www.rhodes.gr/wp-content/uploads/2026/11/Δ.Ε.Σ.-ΡΟΔΑ-ΔΡΟΜΟΛΟΓΙΑ-ΔΥΤΙΚΗΣ-ΠΛΕΥΡΑΣ-ΔΕΥΤΕΡA-ΠΑΡΑΣΚΕΥΗ-09.11.2026-Α3.pdf",
+    "timesBackMarks": {
+      "08:00": "monday"
+    }
   },
   {
     "from": "Rodos",
@@ -1222,7 +1249,32 @@
   },
   {
     "from": "Rodos",
-    "to": "Pastida - Maritsa",
+    "to": "Pastida",
+    "price": "",
+    "region": "West",
+    "day": "Saturday",
+    "timesOut": [
+      "05:15",
+      "08:00",
+      "11:15",
+      "15:15",
+      "19:45",
+      "21:15"
+    ],
+    "timesBack": [
+      "06:05",
+      "08:30",
+      "11:50",
+      "15:50",
+      "20:20",
+      "21:55"
+    ],
+    "comments": "Same bus: Rodos → Pastida → Maritsa",
+    "sourceUrl": "https://www.rhodes.gr/wp-content/uploads/2026/11/Δ.Ε.Σ.-ΡΟΔΑ-ΔΡΟΜΟΛΟΓΙΑ-ΔΥΤΙΚΗΣ-ΠΛΕΥΡΑΣ-ΣΑΒΒΑΤΟ-14.11.2026-A3.pdf"
+  },
+  {
+    "from": "Rodos",
+    "to": "Maritsa",
     "price": "",
     "region": "West",
     "day": "Saturday",
@@ -1236,19 +1288,13 @@
     ],
     "timesBack": [
       "06:00",
-      "06:05",
-      "08:30",
       "08:35",
-      "11:50",
       "12:00",
-      "15:50",
       "16:00",
-      "20:20",
       "20:30",
-      "21:55",
       "22:05"
     ],
-    "comments": "",
+    "comments": "Same bus: Rodos → Pastida → Maritsa",
     "sourceUrl": "https://www.rhodes.gr/wp-content/uploads/2026/11/Δ.Ε.Σ.-ΡΟΔΑ-ΔΡΟΜΟΛΟΓΙΑ-ΔΥΤΙΚΗΣ-ΠΛΕΥΡΑΣ-ΣΑΒΒΑΤΟ-14.11.2026-A3.pdf"
   },
   {
@@ -1691,7 +1737,28 @@
   },
   {
     "from": "Rodos",
-    "to": "Pastida - Maritsa",
+    "to": "Pastida",
+    "price": "",
+    "region": "West",
+    "day": "Sunday",
+    "timesOut": [
+      "05:15",
+      "08:00",
+      "11:15",
+      "15:00"
+    ],
+    "timesBack": [
+      "06:05",
+      "08:30",
+      "11:50",
+      "15:30"
+    ],
+    "comments": "Same bus: Rodos → Pastida → Maritsa",
+    "sourceUrl": "https://www.rhodes.gr/wp-content/uploads/2026/11/Δ.Ε.Σ.-ΡΟΔΑ-ΔΡΟΜΟΛΟΓΙΑ-ΔΥΤΙΚΗΣ-ΠΛΕΥΡΑΣ-ΚΥΡΙΑΚΗ-15.11.2026-Α3.pdf"
+  },
+  {
+    "from": "Rodos",
+    "to": "Maritsa",
     "price": "",
     "region": "West",
     "day": "Sunday",
@@ -1703,15 +1770,11 @@
     ],
     "timesBack": [
       "06:00",
-      "06:05",
-      "08:30",
       "08:35",
-      "11:50",
       "11:55",
-      "15:30",
       "15:40"
     ],
-    "comments": "",
+    "comments": "Same bus: Rodos → Pastida → Maritsa",
     "sourceUrl": "https://www.rhodes.gr/wp-content/uploads/2026/11/Δ.Ε.Σ.-ΡΟΔΑ-ΔΡΟΜΟΛΟΓΙΑ-ΔΥΤΙΚΗΣ-ΠΛΕΥΡΑΣ-ΚΥΡΙΑΚΗ-15.11.2026-Α3.pdf"
   },
   {
