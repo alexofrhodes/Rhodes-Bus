@@ -819,7 +819,7 @@ function formatBusDayLabel(day, region) {
 /**
  * KTEL prints "*" for whichever day the season's sheet leaves out: winter Mon-Sat sheets use
  * "* not on Saturday", summer all-week sheets "* not on Sunday" (and "**" Mon-Fri only).
- * The other one, when the app works it out itself (combined East table), gets "***".
+ * The one the app works out itself (combined East table) is also "*"; the legend names the day.
  */
 let busStarCache = { ds: null, mark: 'nosunday' };
 function busStarMark() {
@@ -840,9 +840,9 @@ function timeMarkTitle(mark) {
 }
 
 function timeMarkGlyph(mark) {
-    if (mark === 'nosunday') return busStarMark() === 'nosunday' ? '*' : '***';
+    if (mark === 'nosunday') return '*';
     if (mark === 'weekdays') return '**';
-    if (mark === 'nosaturday') return busStarMark() === 'nosaturday' ? '*' : '***';
+    if (mark === 'nosaturday') return '*';
     if (mark === 'monday') return 'M';
     return '';
 }
@@ -909,7 +909,7 @@ function busMarksLegendText(rows) {
         const m = getTimeMarksForBusRow(row);
         [m.out, m.back].forEach((map) => Object.values(map || {}).forEach((v) => used.add(v)));
     });
-    const rank = { '*': 0, '**': 1, '***': 2, M: 3 };
+    const rank = { '*': 0, '**': 1, M: 3 };
     return BUS_MARK_ORDER.filter((k) => used.has(k))
         .sort((x, y) => (rank[timeMarkGlyph(x)] ?? 9) - (rank[timeMarkGlyph(y)] ?? 9))
         .map((k) => timeMarkTitle(k)).join(' · ');

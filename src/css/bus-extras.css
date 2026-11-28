@@ -100,7 +100,7 @@ body[data-bx-saturday] .is-nosaturday .bus-time-mark { text-decoration: none; }
 body[data-bx-notmonday] .is-mononly { text-decoration: line-through; opacity: .45; }
 body[data-bx-notmonday] .is-mononly .bus-time-mark { text-decoration: none; }
 
-/* Time marks (* ** *** M): a readable badge in the pill's corner; list/card pills also get an amber underline. */
+/* Time marks (* ** M): a readable badge in the pill's corner; list/card pills also get an amber underline. */
 .bus-pill.has-mark { box-shadow: inset 0 -2px 0 #f59e0b; position: relative; }
 .bus-table-time.has-mark { position: relative; }
 .bus-pill .bus-time-mark, .bus-table-time .bus-time-mark, .bus-table-time.is-pill .bus-time-mark {
@@ -212,3 +212,30 @@ body.standalone-bus .modal-card.is-drawer.is-dragging { transition: none; }
 /* View options popup: "Times per row" choices on one line */
 body.standalone-bus .print-cols-inline { display: flex; flex-wrap: wrap; gap: 2px 10px; }
 body.standalone-bus .print-cols-option.is-inline { width: auto; }
+
+/* Logo = home */
+body.standalone-bus .brand-bus { cursor: pointer; }
+
+/* Settings → Top bars at the bottom. Custom properties set on body shadow the measured header height
+   that sticky things (filter chips, table heads) use, so they stick to the top of the screen instead. */
+body.standalone-bus.bx-bars-bottom { --bus-chrome-header-h: 0px; }
+body.standalone-bus.bx-bars-bottom .content-header {
+    top: auto;
+    bottom: var(--bx-foot-h, 0px);
+    border-top: 1px solid var(--border, #e2e8f0);
+    box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.08);
+}
+body.standalone-bus.bx-bars-bottom .main-content {
+    padding-top: 6px;
+    padding-bottom: calc(var(--bx-head-h, 120px) + var(--bx-foot-h, 0px) + 8px);
+}
+/* Menus from the bar open upwards */
+body.standalone-bus.bx-bars-bottom .content-header .dest-picker-panel,
+body.standalone-bus.bx-bars-bottom .content-header .print-cols-popup,
+body.standalone-bus.bx-bars-bottom .content-header .rk-apps-menu {
+    top: auto;
+    bottom: calc(100% + 6px);
+}
+body.standalone-bus.bx-bars-bottom .content-header .dest-picker-panel { max-height: min(60vh, 480px); }
+body.standalone-bus.bx-bars-bottom .scroll-top-fab { bottom: calc(var(--bx-head-h, 120px) + var(--bx-foot-h, 0px) + 12px); }
+body.standalone-bus.bx-bars-bottom .live-info-bar { background: #fff; box-shadow: none; }

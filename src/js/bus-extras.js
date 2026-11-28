@@ -362,9 +362,49 @@
         if (out) out.textContent = `${Math.round(SCALES[i] * 100)}%`;
     }
 
-    /* Time marks (* ** *** M): badge (round coloured background) or plain text. */
+    /* Time marks (* ** M): badge (round coloured background) or plain text. */
     function applyMarkStyle() {
         document.body.classList.toggle('bx-marks-plain', store.get('bx-mark-style', 'badge') === 'plain');
+    }
+
+    /* Top bars at the bottom (thumb reach on phones): opt-in, header + filters move above the status bar. */
+    function barsBottom() {
+        return store.get('bx-bars-bottom', '0') === '1';
+    }
+    function applyBarsBottom() {
+        document.body.classList.toggle('bx-bars-bottom', barsBottom());
+        syncBarsHeights();
+    }
+    function syncBarsHeights() {
+        const head = document.querySelector('.content-header');
+        const foot = document.getElementById('live-info-bar');
+        const root = document.documentElement.style;
+        root.setProperty('--bx-head-h', `${head ? head.offsetHeight : 0}px`);
+        root.setProperty('--bx-foot-h', `${foot ? foot.offsetHeight : 0}px`);
+    }
+
+    /* Logo = home: today's timetable, every route, no search / time / stop filters, back to the top. */
+    function goHome() {
+        selectedOrigin = 'Rodos';
+        selectedDestinations.clear();
+        const search = document.getElementById('app-search');
+        if (search) search.value = '';
+        ['time-filter-start', 'time-filter-end'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        window.ClockTimePicker?.syncTriggers();
+        activeFilterState.region = 'ALL';
+        activeFilterState.day = todayBand();
+        activeFilterState.starred = 'ALL';
+        syncOriginPickerUI();
+        syncDestinationPickerUI();
+        syncSearchClearButton();
+        if (currentLayoutMode === 'map') toggleMapLayout();
+        filterAndRenderEngine();
+        saveStandaloneBusState();
+        syncHeaderActionButtons();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function settingsHtml() {
@@ -383,6 +423,7 @@
                     <label class="bus-settings-check"><input type="radio" name="bx-mark-style" value="badge"${plain ? '' : ' checked'}/> <span>Coloured badge</span></label>
                     <label class="bus-settings-check"><input type="radio" name="bx-mark-style" value="plain"${plain ? ' checked' : ''}/> <span>Plain</span></label>
                 </div>
+                <label class="bus-settings-check"><input id="bx-bars-bottom" type="checkbox"${barsBottom() ? ' checked' : ''}/> <span>Top bars at the bottom</span></label>
                 <label class="bus-settings-check"><input id="bx-pin" type="checkbox"${pinStarred() ? ' checked' : ''}/> <span>Pin starred routes to the top</span></label>
                 ${holidayToday() ? `<p class="bus-settings-hint">Today is a public holiday (${escapeHtml(holidayToday())}): the Sunday timetable is selected.</p>` : ''}
             </div>`);
@@ -407,6 +448,10 @@
                 store.set('bx-mark-style', radio.value);
                 applyMarkStyle();
             }));
+            body.querySelector('#bx-bars-bottom').addEventListener('change', (e) => {
+                store.set('bx-bars-bottom', e.target.checked ? '1' : '0');
+                applyBarsBottom();
+            });
             body.querySelector('#bx-pin').addEventListener('change', (e) => {
                 store.set('bx-pin-starred', e.target.checked ? '1' : '0');
                 applyPinUi();
@@ -528,6 +573,27 @@
         applyTextScale();
         applyPinUi();
         applyMarkStyle();
+        applyBarsBottom();
+        if (typeof ResizeObserver !== 'undefined') {
+            const ro = new ResizeObserver(syncBarsHeights);
+            ['.content-header', '#live-info-bar'].forEach((sel) => {
+                const el = document.querySelector(sel);
+                if (el) ro.observe(el);
+            });
+        }
+        const logo = document.querySelector('.brand-bus');
+        if (logo) {
+            logo.setAttribute('role', 'button');
+            logo.setAttribute('tabindex', '0');
+            logo.title = 'Home: today, all routes';
+            logo.addEventListener('click', goHome);
+            logo.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    goHome();
+                }
+            });
+        }
         document.getElementById('bx-near-btn')?.addEventListener('click', showNearMe);
     });
 })();
