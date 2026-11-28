@@ -228,12 +228,12 @@
         const body = el.querySelector('.bus-list-row-body, .bus-schedule-dirs')?.closest('.bus-list-row-body') || el.querySelector('.bus-list-row-body');
         if (body && !body.querySelector('.bx-row-extra')) {
             const last = lastReturn(row);
+            const meta = body.querySelector(':scope > .bus-meta-footer');
             const extra = document.createElement('div');
             extra.className = 'bx-row-extra';
-            if (last) {
-                extra.innerHTML = `<span class="bx-last">Last bus back <strong>${escapeHtml(last)}</strong></span>`;
-                body.appendChild(extra);
-            }
+            if (last) extra.innerHTML = `<span class="bx-last">Last bus back <strong>${escapeHtml(last)}</strong></span>`;
+            if (meta) extra.appendChild(meta);
+            if (last || meta) body.appendChild(extra);
         }
     }
     function refreshAll() {
@@ -579,6 +579,25 @@
             stickTableNames();
         });
     }, { passive: true });
+
+    /* Scroll hints: mark scrollable panels and say which edge has more (CSS draws the shadows). */
+    const HINT_PANELS = '.modal-card.is-drawer:not(.bus-settings-card), .bus-settings-body, .bus-info-route-list, .dest-picker-list';
+    function syncScrollHint(el) {
+        const more = el.scrollHeight - el.clientHeight;
+        el.classList.add('bx-scroll-hint');
+        el.classList.toggle('bx-sc-up', more > 2 && el.scrollTop > 2);
+        el.classList.toggle('bx-sc-down', more > 2 && el.scrollTop < more - 2);
+    }
+    function syncScrollHints() {
+        document.querySelectorAll(HINT_PANELS).forEach(syncScrollHint);
+    }
+    document.addEventListener('scroll', (e) => {
+        if (e.target && e.target.matches && e.target.matches(HINT_PANELS)) syncScrollHint(e.target);
+    }, true);
+    // Panels open on clicks (drawers, pickers, settings groups): check again once they are drawn.
+    document.addEventListener('click', () => requestAnimationFrame(() => requestAnimationFrame(syncScrollHints)), true);
+    document.addEventListener('toggle', () => requestAnimationFrame(syncScrollHints), true);
+    window.addEventListener('resize', syncScrollHints);
 
     function afterBoot() {
         const p = new URLSearchParams(location.search);

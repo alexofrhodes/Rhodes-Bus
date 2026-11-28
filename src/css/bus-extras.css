@@ -267,3 +267,105 @@ body.standalone-bus .header-top-row #bus-settings-btn { font-size: 20px; line-he
 #view-cards [data-bx-card] { position: relative; }
 #view-cards [data-bx-card] .bus-meta-footer { position: absolute; right: 10px; bottom: 8px; margin: 0; }
 #view-cards [data-bx-card]:has(.bus-meta-footer):not(:has(.bus-marks-legend)) { padding-bottom: 32px; }
+
+/* Plain time marks in the table too (the table badge rule above is more specific than the general one). */
+body.standalone-bus.bx-marks-plain .bus-grouped-table-view .bus-table-time .bus-time-mark,
+body.standalone-bus.bx-marks-plain .bus-grouped-table-view .bus-table-time.is-pill .bus-time-mark {
+    background: none; border: 0; padding: 0;
+}
+
+/* Table times: same size as the Cards / List pills */
+body.standalone-bus .bus-grouped-table-view .bus-table-time,
+body.standalone-bus .bus-grouped-table-view .bus-table-time.is-pill { font-size: 0.64rem; }
+
+/* List rows: bottom line = "Last bus back" left, distance / time chip right (as on Cards) */
+.bus-list-row .bx-row-extra { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 0 !important; }
+.bus-list-row .bx-row-extra .bus-meta-footer { margin: 0 0 0 auto; }
+
+/* Table: no ‹··· / ···› buttons; the edge shadows below say "more columns" */
+body.standalone-bus .bus-table-hscroll-cue { display: none !important; }
+
+/* ---------- Scroll hints: inner shadow at an edge that has more content (Events-site style),
+   a little stronger, with a slow pulse; still with reduced motion. ---------- */
+@property --bx-sh {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: rgba(15, 23, 42, 0.32);
+}
+@keyframes bx-sh-pulse {
+    0%, 100% { --bx-sh: rgba(15, 23, 42, 0.26); }
+    50% { --bx-sh: rgba(15, 23, 42, 0.5); }
+}
+/* Vertical panels: sticky shadow strips at the top / bottom edge, shown only on the side that has
+   more to scroll (bx-sc-up / bx-sc-down, set by bus-extras.js). Drawn over the content, so the
+   white setting groups inside cannot hide them. */
+body.standalone-bus .bx-scroll-hint { overscroll-behavior: contain; }
+body.standalone-bus .bx-scroll-hint::before,
+body.standalone-bus .bx-scroll-hint::after {
+    content: '';
+    display: block;
+    position: sticky;
+    left: 0;
+    right: 0;
+    height: 16px;
+    z-index: 4;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+body.standalone-bus .bx-scroll-hint::before {
+    top: 0;
+    margin-bottom: -16px;
+    background: radial-gradient(farthest-side at 50% 0, var(--bx-sh), transparent);
+}
+body.standalone-bus .bx-scroll-hint::after {
+    bottom: 0;
+    margin-top: -16px;
+    background: radial-gradient(farthest-side at 50% 100%, var(--bx-sh), transparent);
+}
+body.standalone-bus .bx-scroll-hint.bx-sc-up::before,
+body.standalone-bus .bx-scroll-hint.bx-sc-down::after {
+    opacity: 1;
+    animation: bx-sh-pulse 2.4s ease-in-out infinite;
+}
+
+/* Table bands: shadow on the side that has more columns (classes set by app.js on scroll). */
+body.standalone-bus .bus-grouped-table-view .bus-print-table-section { position: relative; }
+body.standalone-bus .bus-grouped-table-view .bus-print-table-section::before,
+body.standalone-bus .bus-grouped-table-view .bus-print-table-section::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 16px;
+    z-index: 6;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+body.standalone-bus .bus-grouped-table-view .bus-print-table-section::before {
+    left: 0;
+    background: radial-gradient(farthest-side at 0 50%, var(--bx-sh), transparent) left center / 16px 100% no-repeat;
+}
+body.standalone-bus .bus-grouped-table-view .bus-print-table-section::after {
+    right: 0;
+    background: radial-gradient(farthest-side at 100% 50%, var(--bx-sh), transparent) right center / 16px 100% no-repeat;
+}
+body.standalone-bus .bus-grouped-table-view .bus-print-table-section.has-more-left::before,
+body.standalone-bus .bus-grouped-table-view .bus-print-table-section.has-more-right::after {
+    opacity: 1;
+    animation: bx-sh-pulse 2.4s ease-in-out infinite;
+}
+/* The old fade masks hid the shadow: the edge shadow is the cue now. */
+body.standalone-bus .bus-grouped-table-view .table-responsive-wrapper.is-scrollable,
+body.standalone-bus .bus-grouped-table-view .bus-table-sticky-cols.is-scrollable {
+    mask-image: none !important;
+    -webkit-mask-image: none !important;
+    box-shadow: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    body.standalone-bus .bx-scroll-hint::before,
+    body.standalone-bus .bx-scroll-hint::after,
+    body.standalone-bus .bus-grouped-table-view .bus-print-table-section::before,
+    body.standalone-bus .bus-grouped-table-view .bus-print-table-section::after { animation: none !important; }
+}
