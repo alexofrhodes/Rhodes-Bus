@@ -383,7 +383,7 @@ function getTimePillsFlow() {
 
 function getTimePillsColumnsSetting() {
     const n = Number(timePillsColumns);
-    if (n === 2 || n === 3 || n === 4 || n === 5) return n;
+    if (n >= 1 && n <= 5) return n;
     return 'auto';
 }
 
@@ -394,7 +394,7 @@ function shouldSkipTablePillsColumn() {
 function getTablePillsColumnsSetting() {
     if (tablePillsColumns === 'auto') return 'auto';
     const n = Number(tablePillsColumns);
-    if (n === 2 || n === 3 || n === 4 || n === 5) return n;
+    if (n >= 1 && n <= 5) return n;
     return 'inherit';
 }
 
@@ -418,8 +418,10 @@ function resolveTimePillsColumnCount(containerWidthPx, timeCount = 0, asTable = 
         return timeCount > 0 ? Math.max(1, Math.min(fixed, timeCount)) : fixed;
     }
     const w = Number(containerWidthPx) || 0;
+    // Table pills hug the time (+ mark), so they are a little wider than the list's grid cells.
+    const minPx = asTable ? 50 : TIME_PILLS_MIN_PX;
     let cols = w > 0
-        ? Math.max(1, Math.floor(w / TIME_PILLS_MIN_PX))
+        ? Math.max(1, Math.floor(w / minPx))
         : 4;
     cols = Math.min(TIME_PILLS_AUTO_CAP, cols);
     if (timeCount > 0) cols = Math.max(1, Math.min(cols, timeCount));
@@ -817,7 +819,7 @@ function formatBusDayLabel(day, region) {
 /**
  * KTEL prints "*" for whichever day the season's sheet leaves out: winter Mon-Sat sheets use
  * "* not on Saturday", summer all-week sheets "* not on Sunday" (and "**" Mon-Fri only).
- * The other one, when the app works it out itself (combined East table), gets "†".
+ * The other one, when the app works it out itself (combined East table), gets "***".
  */
 let busStarCache = { ds: null, mark: 'nosunday' };
 function busStarMark() {
@@ -838,9 +840,9 @@ function timeMarkTitle(mark) {
 }
 
 function timeMarkGlyph(mark) {
-    if (mark === 'nosunday') return busStarMark() === 'nosunday' ? '*' : '†';
+    if (mark === 'nosunday') return busStarMark() === 'nosunday' ? '*' : '***';
     if (mark === 'weekdays') return '**';
-    if (mark === 'nosaturday') return busStarMark() === 'nosaturday' ? '*' : '†';
+    if (mark === 'nosaturday') return busStarMark() === 'nosaturday' ? '*' : '***';
     if (mark === 'monday') return 'M';
     return '';
 }
@@ -907,7 +909,7 @@ function busMarksLegendText(rows) {
         const m = getTimeMarksForBusRow(row);
         [m.out, m.back].forEach((map) => Object.values(map || {}).forEach((v) => used.add(v)));
     });
-    const rank = { '*': 0, '**': 1, '†': 2, M: 3 };
+    const rank = { '*': 0, '**': 1, '***': 2, M: 3 };
     return BUS_MARK_ORDER.filter((k) => used.has(k))
         .sort((x, y) => (rank[timeMarkGlyph(x)] ?? 9) - (rank[timeMarkGlyph(y)] ?? 9))
         .map((k) => timeMarkTitle(k)).join(' · ');
@@ -1229,7 +1231,7 @@ async function bootApp() {
         const tCols = restoredStandalone?.tablePillsColumns;
         const n = Number(tCols);
         if (tCols === 'inherit' || tCols === 'auto') tablePillsColumns = tCols;
-        else if (n === 2 || n === 3 || n === 4 || n === 5) tablePillsColumns = n;
+        else if (n >= 1 && n <= 5) tablePillsColumns = n;
     }
     applyTableCellVAlignToDom();
     applyTableFreezeDestToDom();
@@ -1528,12 +1530,6 @@ function syncHeaderActionButtons() {
     syncTableColsButton();
     syncSearchClearButton();
     syncStarredFilterButton();
-
-    const colsBtn = document.getElementById('table-cols-btn');
-    if (colsBtn) {
-        const canCols = currentLayoutMode === 'table';
-        colsBtn.disabled = !canCols;
-    }
 
     const clearTimes = document.getElementById('clear-bus-times');
     if (clearTimes) {
@@ -1910,7 +1906,7 @@ function applyStandaloneBusState(state) {
         const tCols = state.tablePillsColumns;
         const n = Number(tCols);
         if (tCols === 'inherit' || tCols === 'auto') tablePillsColumns = tCols;
-        else if (n === 2 || n === 3 || n === 4 || n === 5) tablePillsColumns = n;
+        else if (n >= 1 && n <= 5) tablePillsColumns = n;
     }
     applyTableCellVAlignToDom();
     applyTableFreezeDestToDom();
@@ -2107,41 +2103,96 @@ function wireStandaloneDrawerChrome(card, lightbox) {
     card._drawerEsc = onKey;
     window.addEventListener('keydown', onKey, true);
 
-    const grab = card.querySelector('.drawer-grab');
-    if (!grab) return;
+    wireDrawerPullToDismiss(card, lightbox);
+}
 
+/**
+ * Pull a drawer down to close it (like the Events site's event drawer): drag the grab bar,
+ * or pull the content down while it is scrolled to its top. Past ~a fifth of the screen
+ * height it closes; a shorter pull springs back. Wired once; the card element is reused.
+ */
+function wireDrawerPullToDismiss(card, lightbox) {
+    if (card._pullWired) return;
+    card._pullWired = true;
+    const DISMISS_RATIO = 0.2;
+    const ARM_PX = 8;
+    const isOpen = () => card.classList.contains('is-drawer') && lightbox.style.display !== 'none';
+    const scrollerOf = (el) => el?.closest?.('.bus-settings-body') || card;
     let startY = 0;
+    let dy = 0;
+    let armed = false;
     let dragging = false;
-    const thresholdRatio = 0.28;
 
-    const onMove = (clientY) => {
-        if (!dragging) return;
-        const dy = Math.max(0, clientY - startY);
+    const begin = (y) => {
+        dragging = true;
+        startY = y;
+        dy = 0;
+        card.classList.add('is-dragging');
+    };
+    const move = (y) => {
+        dy = Math.max(0, y - startY);
         card.style.transform = `translateY(${dy}px)`;
     };
-    const onEnd = (clientY) => {
+    const end = () => {
+        armed = false;
         if (!dragging) return;
         dragging = false;
-        card.style.transition = '';
-        const dy = Math.max(0, clientY - startY);
-        const threshold = Math.max(72, card.offsetHeight * thresholdRatio);
-        if (dy >= threshold) {
-            close();
+        card.classList.remove('is-dragging');
+        if (dy > window.innerHeight * DISMISS_RATIO) {
+            closeStandaloneDrawer();
             return;
         }
         card.style.transform = '';
     };
 
-    grab.addEventListener('pointerdown', (event) => {
-        if (event.button != null && event.button !== 0) return;
-        dragging = true;
-        startY = event.clientY;
-        card.style.transition = 'none';
+    card.addEventListener('touchstart', (event) => {
+        if (!isOpen() || event.touches.length !== 1) return;
+        const fromGrab = !!event.target.closest('.drawer-grab');
+        // Only from the top: a pull that starts mid-list is a normal scroll.
+        armed = fromGrab || (scrollerOf(event.target).scrollTop <= 0
+            && !event.target.closest('input, select, textarea, .print-cols-popup'));
+        startY = event.touches[0].clientY;
+        dragging = false;
+    }, { passive: true });
+    card.addEventListener('touchmove', (event) => {
+        if (!armed) return;
+        const y = event.touches[0].clientY;
+        if (!dragging) {
+            const pull = y - startY;
+            if (pull < 0) {
+                armed = false; // scrolling the content down: leave it to the browser
+                return;
+            }
+            if (event.cancelable) event.preventDefault(); // no rubber-band overscroll
+            if (pull > ARM_PX) begin(y);
+            return;
+        }
+        if (event.cancelable) event.preventDefault();
+        move(y);
+    }, { passive: false });
+    card.addEventListener('touchend', end);
+    card.addEventListener('touchcancel', end);
+
+    // Mouse: drag the grab bar.
+    card.addEventListener('pointerdown', (event) => {
+        if (event.pointerType !== 'mouse' || event.button !== 0 || !isOpen()) return;
+        const grab = event.target.closest('.drawer-grab');
+        if (!grab) return;
+        armed = true;
+        begin(event.clientY);
         grab.setPointerCapture?.(event.pointerId);
     });
-    grab.addEventListener('pointermove', (event) => onMove(event.clientY));
-    grab.addEventListener('pointerup', (event) => onEnd(event.clientY));
-    grab.addEventListener('pointercancel', (event) => onEnd(event.clientY));
+    card.addEventListener('pointermove', (event) => {
+        if (event.pointerType === 'mouse' && dragging) move(event.clientY);
+    });
+    card.addEventListener('pointerup', (event) => {
+        if (event.pointerType === 'mouse') end();
+    });
+
+    // The page behind an open drawer does not scroll.
+    lightbox.addEventListener('touchmove', (event) => {
+        if (isOpen() && !card.contains(event.target) && event.cancelable) event.preventDefault();
+    }, { passive: false });
 }
 
 function openStandaloneDrawer({ cardClass = '', bodyHtml = '', afterOpen = null } = {}) {
@@ -2217,8 +2268,6 @@ function applyBusSettingsFromDrawer() {
     const pillsFlow = document.querySelector('input[name="settings-pills-flow"]:checked')?.value || 'row';
     const pillsColsRaw = document.querySelector('input[name="settings-pills-cols"]:checked')?.value || 'auto';
     const pillsColsNum = Number(pillsColsRaw);
-    const tablePillsColsRaw = document.querySelector('input[name="settings-table-pills-cols"]:checked')?.value || 'inherit';
-    const tablePillsColsNum = Number(tablePillsColsRaw);
     showRouteDistance = showDist;
     showRouteEstTime = showEst;
     showScheduleSources = showSources;
@@ -2239,12 +2288,6 @@ function applyBusSettingsFromDrawer() {
         ? pillsColsNum
         : 'auto';
     tablePillsSkipColumn = !!document.getElementById('settings-table-skip-column')?.checked;
-    if (tablePillsColsRaw === 'auto') tablePillsColumns = 'auto';
-    else if (tablePillsColsNum === 2 || tablePillsColsNum === 3 || tablePillsColsNum === 4 || tablePillsColsNum === 5) {
-        tablePillsColumns = tablePillsColsNum;
-    } else {
-        tablePillsColumns = 'inherit';
-    }
     applyTableCellVAlignToDom();
     applyTableFreezeDestToDom();
     applyScheduleLayoutToDom();
@@ -2372,15 +2415,7 @@ function openBusSettingsPopup() {
                     <span>Table: skip by-column (keep row order)</span>
                 </label>
             </div>
-            <p class="bus-settings-hint">Table columns override (Inherit uses the setting above).</p>
-            <div class="bus-settings-checks bus-settings-pills-cols">
-                ${['inherit', 'auto', 2, 3, 4, 5].map((opt) => {
-                    const val = String(opt);
-                    const checked = String(getTablePillsColumnsSetting()) === val ? ' checked' : '';
-                    const label = opt === 'inherit' ? 'Inherit' : (opt === 'auto' ? 'Auto' : String(opt));
-                    return `<label class="bus-settings-check"><input type="radio" name="settings-table-pills-cols" value="${val}"${checked} /><span>${label}</span></label>`;
-                }).join('')}
-            </div>`)}
+            <p class="bus-settings-hint">Table: times per row is under the View options button (Table view).</p>`)}
             ${busSettingsGroupHtml('east', 'East table', `
             <p class="bus-settings-hint">Combined merges Sat/Sun exceptions into one band and marks times.</p>
             <div class="bus-settings-checks">
@@ -5933,17 +5968,21 @@ function isTableViewColumnEnabled(column) {
     return getTableViewColumnIds().includes(id);
 }
 
+/* One "View options" button: List layout in List view, columns + times per row in Table view. */
 function syncTableColsButton() {
     const wrap = document.getElementById('table-cols-wrap');
     const btn = document.getElementById('table-cols-btn');
     if (!wrap || !btn) return;
-    const can = !!(window.__STANDALONE_BUS__ && currentLayoutMode === 'table');
+    const mode = window.__STANDALONE_BUS__ ? currentLayoutMode : '';
+    const can = mode === 'table' || mode === 'list';
     wrap.hidden = false;
     wrap.classList.remove('is-dormant');
     btn.disabled = !can;
     btn.setAttribute('aria-disabled', can ? 'false' : 'true');
-    btn.title = can ? 'Table columns' : 'Table columns (switch to Table view)';
-    if (!can) closeTableColsPopup();
+    btn.title = mode === 'table' ? 'Table columns' : mode === 'list' ? 'List layout' : 'View options (List or Table view)';
+    btn.classList.toggle('active', mode === 'list' && shouldSplitListColumns());
+    if (mode !== 'table') closeTableColsPopup();
+    if (mode !== 'list') closeListLayoutPopup();
 }
 
 function closeTableColsPopup() {
@@ -5952,9 +5991,8 @@ function closeTableColsPopup() {
 }
 
 function openTableColsPopup() {
-    const btn = document.getElementById('table-cols-btn');
     const popup = document.getElementById('table-cols-popup');
-    if (!popup || btn?.disabled) return;
+    if (!popup) return;
     const enabled = new Set(getTableViewColumnIds());
     const cols = activeScopeConfig?.tableColumns || [];
     const options = cols.map((col) => {
@@ -5963,12 +6001,19 @@ function openTableColsPopup() {
         const checked = enabled.has(id) ? ' checked' : '';
         return `<label class="print-cols-option"><input type="checkbox" data-table-col-id="${escapeHtml(id)}"${checked}/> ${escapeHtml(col.label || id)}</label>`;
     }).filter(Boolean).join('');
+    const timeCols = String(getEffectiveTimePillsColumnsSetting(true));
+    const timeOpts = ['auto', 1, 2, 3, 4, 5].map((opt) => {
+        const val = String(opt);
+        return `<label class="print-cols-option is-inline"><input type="radio" name="table-time-cols" value="${val}"${timeCols === val ? ' checked' : ''}/> ${opt === 'auto' ? 'Auto' : val}</label>`;
+    }).join('');
     popup.innerHTML = `
-        <p class="print-cols-popup-title">Screen table columns</p>
+        <p class="print-cols-popup-title">Columns</p>
         ${options || '<p class="print-cols-popup-title">No columns</p>'}
         <div class="print-cols-popup-actions">
             <button type="button" class="print-pages-reset" data-table-cols-action="all">All</button>
-        </div>`;
+        </div>
+        <p class="print-cols-popup-title">Times per row</p>
+        <div class="print-cols-inline">${timeOpts}</div>`;
     popup.hidden = false;
 }
 
@@ -5991,6 +6036,11 @@ function applyTableColsPopup({ close = false } = {}) {
     if (currentLayoutMode === 'table') filterAndRenderEngine();
 }
 
+function closeViewOptionsPopups() {
+    closeTableColsPopup();
+    closeListLayoutPopup();
+}
+
 function wireTableColsPicker() {
     const wrap = document.getElementById('table-cols-wrap');
     if (!wrap || wrap.dataset.wired === '1') return;
@@ -6001,12 +6051,13 @@ function wireTableColsPicker() {
         event.stopPropagation();
         const btn = document.getElementById('table-cols-btn');
         if (btn?.disabled) return;
-        const popup = document.getElementById('table-cols-popup');
-        if (popup && !popup.hidden) closeTableColsPopup();
-        else {
-            closeListLayoutPopup();
-            openTableColsPopup();
-        }
+        const isList = currentLayoutMode === 'list';
+        const popup = document.getElementById(isList ? 'list-layout-popup' : 'table-cols-popup');
+        const wasOpen = popup && !popup.hidden;
+        closeViewOptionsPopups();
+        if (wasOpen) return;
+        if (isList) openListLayoutPopup();
+        else openTableColsPopup();
     });
 
     const popup = document.getElementById('table-cols-popup');
@@ -6022,31 +6073,28 @@ function wireTableColsPicker() {
     });
     popup?.addEventListener('change', (event) => {
         if (!(event.target instanceof HTMLInputElement)) return;
+        if (event.target.name === 'table-time-cols') {
+            const n = Number(event.target.value);
+            tablePillsColumns = event.target.value === 'auto' ? 'auto' : (n >= 1 && n <= 5 ? n : 'auto');
+            saveStandaloneBusState();
+            if (currentLayoutMode === 'table') filterAndRenderEngine();
+            return;
+        }
         if (!event.target.hasAttribute('data-table-col-id')) return;
         applyTableColsPopup();
     });
 
     document.addEventListener('click', (event) => {
-        if (!event.target.closest?.('#table-cols-wrap')) closeTableColsPopup();
+        if (!event.target.closest?.('#table-cols-wrap')) closeViewOptionsPopups();
     });
 
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') closeTableColsPopup();
+        if (event.key === 'Escape') closeViewOptionsPopups();
     });
 }
 
 function syncListLayoutButton() {
-    const wrap = document.getElementById('list-layout-wrap');
-    const btn = document.getElementById('list-layout-btn');
-    if (!wrap || !btn) return;
-    const can = !!(window.__STANDALONE_BUS__ && currentLayoutMode === 'list');
-    wrap.hidden = false;
-    wrap.classList.remove('is-dormant');
-    btn.disabled = !can;
-    btn.setAttribute('aria-disabled', can ? 'false' : 'true');
-    btn.title = can ? 'List layout' : 'List layout (switch to List view)';
-    btn.classList.toggle('active', can && shouldSplitListColumns());
-    if (!can) closeListLayoutPopup();
+    syncTableColsButton();
 }
 
 function closeListLayoutPopup() {
@@ -6064,9 +6112,8 @@ function syncListLayoutPopupCityOptions(popup) {
 }
 
 function openListLayoutPopup() {
-    const btn = document.getElementById('list-layout-btn');
     const popup = document.getElementById('list-layout-popup');
-    if (!popup || btn?.disabled) return;
+    if (!popup) return;
     const split = shouldSplitListColumns();
     const city = getListCityPlacement();
     popup.innerHTML = `
@@ -6106,38 +6153,15 @@ function applyListLayoutPopup({ close = false } = {}) {
 }
 
 function wireListLayoutPicker() {
-    const wrap = document.getElementById('list-layout-wrap');
-    if (!wrap || wrap.dataset.wired === '1') return;
-    wrap.dataset.wired = '1';
-
-    document.getElementById('list-layout-btn')?.addEventListener('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        const btn = document.getElementById('list-layout-btn');
-        if (btn?.disabled) return;
-        const popup = document.getElementById('list-layout-popup');
-        if (popup && !popup.hidden) closeListLayoutPopup();
-        else {
-            closeTableColsPopup();
-            openListLayoutPopup();
-        }
-    });
-
     const popup = document.getElementById('list-layout-popup');
-    popup?.addEventListener('click', (event) => {
+    if (!popup || popup.dataset.wired === '1') return;
+    popup.dataset.wired = '1';
+    popup.addEventListener('click', (event) => {
         event.stopPropagation();
     });
-    popup?.addEventListener('change', (event) => {
+    popup.addEventListener('change', (event) => {
         if (!(event.target instanceof HTMLInputElement)) return;
         applyListLayoutPopup();
-    });
-
-    document.addEventListener('click', (event) => {
-        if (!event.target.closest?.('#list-layout-wrap')) closeListLayoutPopup();
-    });
-
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') closeListLayoutPopup();
     });
 }
 

@@ -19,8 +19,9 @@ function syncMapToggleButton() {
     btn.disabled = false;
 }
 
+/* The region / day chips are hidden on the map, so the map always shows every station. */
 function getBusMapRegionFilterKey() {
-    return String(activeFilterState.region || 'ALL').trim() || 'ALL';
+    return 'ALL';
 }
 
 function classifyBusStationRegion(station, sets = null) {
@@ -59,6 +60,8 @@ async function mountMapCoordinates(dataset = null, options = {}) {
         toolbar.innerHTML = `
             <button type="button" class="compact-btn" data-map-action="fit">Fit Markers</button>
             <button type="button" class="compact-btn" data-map-action="reset">Reset Area</button>
+            <button type="button" class="compact-btn" data-map-action="me">My location</button>
+            <span id="bx-walk-status" class="bx-route-info" aria-live="polite"></span>
         `;
         mapView.prepend(toolbar);
 
@@ -73,6 +76,10 @@ async function mountMapCoordinates(dataset = null, options = {}) {
                 leafletMap.setView([36.4349, 28.2175], 11, { animate: true });
             }
         });
+
+        toolbar.querySelector('[data-map-action="me"]')?.addEventListener('click', () => {
+            startBusMapLocation({ center: true });
+        });
     }
 
     const regionKey = getBusMapRegionFilterKey();
@@ -84,6 +91,7 @@ async function mountMapCoordinates(dataset = null, options = {}) {
         && mapContainer.dataset.stationsRegion === regionKey
         && (busClusterGroup || mapClusterGroup)
     ) {
+        startBusMapLocation();
         return;
     }
 
@@ -144,7 +152,7 @@ async function mountMapCoordinates(dataset = null, options = {}) {
                 const lat = parseFloat(station.lat || station.latitude);
                 const lon = parseFloat(station.lon || station.longitude || station.lng);
                 if (!isNaN(lat) && !isNaN(lon)) {
-                    const popupHTML = `<strong>${escapeHtml(station.name || '')}</strong><br>Code: ${escapeHtml(station.code || '')}<br>Type: ${escapeHtml(station.type ? station.type.toUpperCase() : '')}`;
+                    const popupHTML = busStationPopupHtml(station, lat, lon);
                     const circleMarker = L.circleMarker([lat, lon], {
                         radius: markerStyle.radius,
                         fillColor: getBusMapMarkerFillColor(stationClass || 'west'),
@@ -166,6 +174,7 @@ async function mountMapCoordinates(dataset = null, options = {}) {
                 leafletMap.addLayer(busClusterGroup);
             }
             mapContainer.dataset.stationsMounted = '1';
+            wireBusMapWalk(mapContainer);
             mapContainer.dataset.stationsRegion = regionKey;
         } catch (e) {
             console.error('Cluster generation failed:', e);
@@ -218,6 +227,130 @@ async function mountMapCoordinates(dataset = null, options = {}) {
     if (!isFirstMap && savedCenter) {
         leafletMap.setView(savedCenter, savedZoom, { animate: false });
     }
+    if (activeScope === 'bus_schedule') startBusMapLocation();
+}
+
+/* ---------- My location + walking route (stations map) ---------- */
+let busMeWatch = null;
+let busMeLatLng = null;
+let busMeMarker = null;
+let busMeAccuracy = null;
+let busWalkLayer = null;
+
+function busStationPopupHtml(station, lat, lon) {
+    const name = String(station.name || station.code || 'Stop');
+    const meta = [station.code ? `Code ${station.code}` : '', station.type ? String(station.type).toUpperCase() : ''].filter(Boolean).join(' · ');
+    const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=walking`;
+    return `<div class="bx-map-popup">
+        <strong>${escapeHtml(name)}</strong>
+        ${meta ? `<span class="bx-route-info">${escapeHtml(meta)}</span>` : ''}
+        <span class="bx-route-info" data-bx-walk-info></span>
+        <div class="bx-map-popup-actions">
+            <button type="button" class="is-primary" data-bx-walk="${lat},${lon}">Walk here</button>
+            <a href="${gmaps}" target="_blank" rel="noopener">Maps app</a>
+        </div>
+    </div>`;
+}
+
+/** Blue dot for the phone's position while the map is on screen. */
+function startBusMapLocation({ center = false } = {}) {
+    if (!leafletMap || !navigator.geolocation) return;
+    if (center && busMeLatLng) leafletMap.setView(busMeLatLng, Math.max(leafletMap.getZoom(), 16));
+    if (busMeWatch != null) return;
+    let first = center;
+    busMeWatch = navigator.geolocation.watchPosition((pos) => {
+        if (currentLayoutMode !== 'map' || !leafletMap) {
+            stopBusMapLocation();
+            return;
+        }
+        busMeLatLng = L.latLng(pos.coords.latitude, pos.coords.longitude);
+        const acc = Math.min(pos.coords.accuracy || 0, 2000);
+        if (!busMeMarker) {
+            busMeAccuracy = L.circle(busMeLatLng, { radius: acc, color: '#2563eb', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(leafletMap);
+            busMeMarker = L.marker(busMeLatLng, {
+                icon: L.divIcon({ className: 'bx-me-dot', iconSize: [16, 16] }),
+                keyboard: false,
+                zIndexOffset: 1000,
+                title: 'You are here'
+            }).addTo(leafletMap);
+        } else {
+            busMeMarker.setLatLng(busMeLatLng);
+            busMeAccuracy.setLatLng(busMeLatLng).setRadius(acc);
+        }
+        if (first) {
+            first = false;
+            leafletMap.setView(busMeLatLng, Math.max(leafletMap.getZoom(), 16));
+        }
+    }, () => stopBusMapLocation(), { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 });
+}
+
+function stopBusMapLocation() {
+    if (busMeWatch != null) navigator.geolocation.clearWatch(busMeWatch);
+    busMeWatch = null;
+}
+
+function formatBusWalk(meters, seconds) {
+    const dist = meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`;
+    const mins = Math.max(1, Math.round(seconds ? seconds / 60 : meters / 80));
+    return `${dist} · about ${mins} min walk`;
+}
+
+/**
+ * "Walk here": a walking route from the blue dot to the stop, drawn on this map
+ * (OSRM foot profile on routing.openstreetmap.de, no key needed). Offline or on error:
+ * a straight dashed line with the distance as the crow flies.
+ */
+async function drawBusWalkRoute(toLat, toLon, infoEl) {
+    if (!leafletMap) return;
+    const status = document.getElementById('bx-walk-status');
+    const say = (text) => {
+        if (infoEl) infoEl.textContent = text;
+        if (status) status.textContent = text;
+    };
+    if (!busMeLatLng) {
+        say('Finding your location…');
+        startBusMapLocation();
+        const t0 = Date.now();
+        while (!busMeLatLng && Date.now() - t0 < 12000) await new Promise((r) => setTimeout(r, 300));
+        if (!busMeLatLng) {
+            say('Location not shared: allow location for this site.');
+            return;
+        }
+    }
+    const from = busMeLatLng;
+    const to = L.latLng(toLat, toLon);
+    if (busWalkLayer) leafletMap.removeLayer(busWalkLayer);
+    busWalkLayer = null;
+    say('Finding a walking route…');
+    try {
+        const url = `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 10000);
+        const res = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(timer);
+        const data = await res.json();
+        const route = data && data.routes && data.routes[0];
+        if (!route) throw new Error('no route');
+        busWalkLayer = L.geoJSON(route.geometry, { style: { color: '#2563eb', weight: 5, opacity: 0.85 } }).addTo(leafletMap);
+        say(formatBusWalk(route.distance, route.duration));
+    } catch (e) {
+        busWalkLayer = L.polyline([from, to], { color: '#2563eb', weight: 4, dashArray: '6 8' }).addTo(leafletMap);
+        say(`${formatBusWalk(from.distanceTo(to))} (straight line, no route found)`);
+    }
+    leafletMap.fitBounds(busWalkLayer.getBounds().extend(from).extend(to), { padding: [40, 40], maxZoom: 17 });
+}
+
+function wireBusMapWalk(mapContainer) {
+    if (mapContainer.dataset.walkWired === '1') return;
+    mapContainer.dataset.walkWired = '1';
+    mapContainer.addEventListener('click', (event) => {
+        const btn = event.target.closest?.('[data-bx-walk]');
+        if (!btn) return;
+        event.preventDefault();
+        const [lat, lon] = btn.getAttribute('data-bx-walk').split(',').map(Number);
+        const info = btn.closest('.bx-map-popup')?.querySelector('[data-bx-walk-info]');
+        drawBusWalkRoute(lat, lon, info);
+    });
 }
 
 function getMapMarkerStyle(scopeKey) {

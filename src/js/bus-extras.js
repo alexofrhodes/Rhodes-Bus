@@ -3,8 +3,8 @@
    - Day chip defaults to today (Greek public holidays count as Sunday service)
    - "Next bus in N min" + next two departures on each route, next time highlighted
    - "Last return" line, exceptions from the free-text comments turned into data
-   - Favourites pinned to the top, stops near me, deep links (?q=), share
-   - Settings: theme, allow zoom, text size, Classic / Compact controls */
+   - Favourites pinned to the top, stops near me, deep links (?q=)
+   - Settings: theme, allow zoom, text size, time-mark style */
 (function () {
     'use strict';
 
@@ -230,22 +230,11 @@
             const last = lastReturn(row);
             const extra = document.createElement('div');
             extra.className = 'bx-row-extra';
-            extra.innerHTML = `${last ? `<span class="bx-last">Last bus back <strong>${escapeHtml(last)}</strong></span>` : ''}
-                <button type="button" class="bx-share" aria-label="Share ${escapeAttr(row.to || 'route')}">Share</button>`;
-            extra.querySelector('.bx-share').addEventListener('click', (ev) => {
-                ev.stopPropagation();
-                shareRoute(row);
-            });
-            body.appendChild(extra);
+            if (last) {
+                extra.innerHTML = `<span class="bx-last">Last bus back <strong>${escapeHtml(last)}</strong></span>`;
+                body.appendChild(extra);
+            }
         }
-    }
-    function shareRoute(row) {
-        const u = new URL(location.href);
-        u.search = '';
-        u.hash = '';
-        u.searchParams.set('q', String(row.to || '').trim());
-        const title = `Bus ${row.from || 'Rhodes'} → ${row.to || ''}`;
-        if (window.RK) window.RK.share({ title, url: u.href });
     }
     function refreshAll() {
         document.querySelectorAll('.bus-list-row').forEach((el) => {
@@ -373,59 +362,14 @@
         if (out) out.textContent = `${Math.round(SCALES[i] * 100)}%`;
     }
 
-    /* Classic: every control in the header (today's layout). Compact: view, columns, layout and print in one View menu. */
-    const MOVABLE = ['layout-toggles', 'table-cols-wrap', 'list-layout-wrap', 'master-print'];
-    const homes = {};
-    function applyControlsMode() {
-        const compact = store.get('bx-controls', 'classic') === 'compact';
-        document.body.classList.toggle('bx-compact-controls', compact);
-        let menuWrap = document.getElementById('bx-view-menu');
-        const actions = document.querySelector('.header-view-actions');
-        if (compact) {
-            if (!menuWrap && actions) {
-                menuWrap = document.createElement('div');
-                menuWrap.id = 'bx-view-menu';
-                menuWrap.className = 'bx-view-menu';
-                menuWrap.innerHTML = '<button type="button" class="about-info-btn bx-view-btn" aria-haspopup="true" aria-expanded="false" title="View options">View ▾</button><div class="bx-view-pop" hidden></div>';
-                actions.insertBefore(menuWrap, actions.firstChild);
-                const btn = menuWrap.querySelector('.bx-view-btn');
-                const pop = menuWrap.querySelector('.bx-view-pop');
-                btn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    pop.hidden = !pop.hidden;
-                    btn.setAttribute('aria-expanded', String(!pop.hidden));
-                });
-                document.addEventListener('click', (e) => {
-                    if (!menuWrap.contains(e.target)) {
-                        pop.hidden = true;
-                        btn.setAttribute('aria-expanded', 'false');
-                    }
-                });
-            }
-            const pop = menuWrap && menuWrap.querySelector('.bx-view-pop');
-            MOVABLE.forEach((id) => {
-                const node = document.getElementById(id);
-                if (!node || !pop || pop.contains(node)) return;
-                if (!homes[id]) {
-                    const mark = document.createComment(`bx-home-${id}`);
-                    node.parentNode.insertBefore(mark, node);
-                    homes[id] = mark;
-                }
-                pop.appendChild(node);
-            });
-        } else {
-            MOVABLE.forEach((id) => {
-                const node = document.getElementById(id);
-                const mark = homes[id];
-                if (node && mark && mark.parentNode) mark.parentNode.insertBefore(node, mark.nextSibling);
-            });
-            if (menuWrap) menuWrap.remove();
-        }
+    /* Time marks (* ** *** M): badge (round coloured background) or plain text. */
+    function applyMarkStyle() {
+        document.body.classList.toggle('bx-marks-plain', store.get('bx-mark-style', 'badge') === 'plain');
     }
 
     function settingsHtml() {
         const scale = Number(store.get('bx-text-scale', '1')) || 1;
-        const compact = store.get('bx-controls', 'classic') === 'compact';
+        const plain = store.get('bx-mark-style', 'badge') === 'plain';
         return busSettingsGroupHtml('bx-display', 'Display & accessibility', `
             <div class="bx-settings">
                 <div class="bus-settings-row"><span>Theme</span><div id="bx-theme"></div></div>
@@ -435,9 +379,9 @@
                     <output id="bx-scale-val">${Math.round(scale * 100)}%</output>
                     <button type="button" class="bx-step" data-bx-scale="1" aria-label="Larger text">A+</button>
                 </div>
-                <div class="bus-settings-row"><span>Controls</span>
-                    <label class="bus-settings-check"><input type="radio" name="bx-controls" value="classic"${compact ? '' : ' checked'}/> <span>Classic</span></label>
-                    <label class="bus-settings-check"><input type="radio" name="bx-controls" value="compact"${compact ? ' checked' : ''}/> <span>Compact</span></label>
+                <div class="bus-settings-row"><span>Time marks (*, **, M)</span>
+                    <label class="bus-settings-check"><input type="radio" name="bx-mark-style" value="badge"${plain ? '' : ' checked'}/> <span>Coloured badge</span></label>
+                    <label class="bus-settings-check"><input type="radio" name="bx-mark-style" value="plain"${plain ? ' checked' : ''}/> <span>Plain</span></label>
                 </div>
                 <label class="bus-settings-check"><input id="bx-pin" type="checkbox"${pinStarred() ? ' checked' : ''}/> <span>Pin starred routes to the top</span></label>
                 ${holidayToday() ? `<p class="bus-settings-hint">Today is a public holiday (${escapeHtml(holidayToday())}): the Sunday timetable is selected.</p>` : ''}
@@ -459,9 +403,9 @@
                 applyZoom();
             });
             body.querySelectorAll('[data-bx-scale]').forEach((b) => b.addEventListener('click', () => stepTextScale(Number(b.dataset.bxScale))));
-            body.querySelectorAll('input[name="bx-controls"]').forEach((radio) => radio.addEventListener('change', () => {
-                store.set('bx-controls', radio.value);
-                applyControlsMode();
+            body.querySelectorAll('input[name="bx-mark-style"]').forEach((radio) => radio.addEventListener('change', () => {
+                store.set('bx-mark-style', radio.value);
+                applyMarkStyle();
             }));
             body.querySelector('#bx-pin').addEventListener('change', (e) => {
                 store.set('bx-pin-starred', e.target.checked ? '1' : '0');
@@ -531,13 +475,28 @@
     }
 
     /* ---------------- Data stamp ---------------- */
+    /** Footer: "Timetable: <date> · App: <date>" from the files' Last-Modified (Events-site style). */
+    function lastModified(url) {
+        return fetch(url, { method: 'HEAD', cache: 'no-cache' })
+            .then((r) => Date.parse(r.headers.get('last-modified') || '') || 0)
+            .catch(() => 0);
+    }
     function stampData() {
-        fetch('src/data/bus_schedule.json', { method: 'HEAD', cache: 'no-cache' })
-            .then((r) => {
-                const lm = r.headers.get('last-modified');
-                if (lm && window.RK) window.RK.dataStamp(document.getElementById('bx-updated'), new Date(lm).toISOString(), 'Timetable updated');
-            })
-            .catch(() => {});
+        if (!window.RK) return;
+        const show = (id, ms, label) => window.RK.dataStamp(document.getElementById(id), ms ? new Date(ms).toISOString() : '', label);
+        lastModified('src/data/bus_schedule.json').then((ms) => {
+            show('bx-updated', ms, 'Timetable');
+            syncFooterSep();
+        });
+        Promise.all(['index.html', 'src/js/app.js', 'src/js/bus-extras.js', 'src/css/styles.css'].map(lastModified))
+            .then((list) => {
+                show('bx-app-updated', Math.max(...list), 'App');
+                syncFooterSep();
+            });
+    }
+    function syncFooterSep() {
+        const sep = document.querySelector('.bx-info-sep');
+        if (sep) sep.hidden = !!(document.getElementById('bx-updated')?.hidden || document.getElementById('bx-app-updated')?.hidden);
     }
 
     function afterBoot() {
@@ -552,7 +511,6 @@
             activeFilterState.day = todayBand();
             filterAndRenderEngine();
         }
-        applyControlsMode();
         stampData();
         if (window.RK) {
             window.RK.switcher(document.getElementById('bx-apps'), 'bus');
@@ -569,6 +527,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         applyTextScale();
         applyPinUi();
+        applyMarkStyle();
         document.getElementById('bx-near-btn')?.addEventListener('click', showNearMe);
     });
 })();

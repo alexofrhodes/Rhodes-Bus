@@ -33,15 +33,6 @@ body.bx-scaled { zoom: var(--bx-scale, 1); }
     font-size: 12px;
 }
 .bx-last strong { color: var(--primary, #0f766e); }
-.bx-share {
-    border: 1px solid #cbd5e1;
-    background: #fff;
-    border-radius: 999px;
-    padding: 4px 12px;
-    font: inherit;
-    cursor: pointer;
-    min-height: 32px;
-}
 
 /* Favourites pinned: the starred-only toggle is replaced by pinning */
 body.bx-pin-starred #starred-filter-btn { display: none; }
@@ -52,27 +43,6 @@ body.bx-pin-starred #starred-filter-btn { display: none; }
     opacity: 0.65;
     font-size: 0.85em;
 }
-
-/* Compact controls: View menu */
-.bx-view-menu { position: relative; display: inline-flex; }
-.bx-view-btn { width: auto !important; padding: 0 10px !important; font-size: 12px !important; }
-.bx-view-pop {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 6px);
-    z-index: 1200;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-    padding: 10px;
-    min-width: 220px;
-    background: #fff;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
-}
-.bx-view-pop[hidden] { display: none; }
 
 /* Settings additions */
 .bx-settings { display: grid; gap: 10px; }
@@ -109,13 +79,11 @@ body.bx-pin-starred #starred-filter-btn { display: none; }
 
 /* Apps switcher + data stamp */
 .bx-apps { display: inline-flex; align-items: center; margin-left: 4px; }
-.bx-updated { margin-left: auto; padding-left: 12px; }
-.live-info-bar { display: flex; align-items: center; }
 
 /* Touch targets */
 @media (pointer: coarse) {
     .about-info-btn, .map-toggle-btn, .print-mini-btn, .cols-toggle-btn,
-    .dest-picker-btn, .starred-filter-btn, .bx-share, .bx-step {
+    .starred-filter-btn, .bx-step {
         min-height: 44px;
         min-width: 44px;
     }
@@ -132,8 +100,9 @@ body[data-bx-saturday] .is-nosaturday .bus-time-mark { text-decoration: none; }
 body[data-bx-notmonday] .is-mononly { text-decoration: line-through; opacity: .45; }
 body[data-bx-notmonday] .is-mononly .bus-time-mark { text-decoration: none; }
 
-/* Time marks (* ** † M): a readable badge in the pill's corner, plus an amber underline. */
-.bus-pill.has-mark, .bus-table-time.has-mark { box-shadow: inset 0 -2px 0 #f59e0b; position: relative; }
+/* Time marks (* ** *** M): a readable badge in the pill's corner; list/card pills also get an amber underline. */
+.bus-pill.has-mark { box-shadow: inset 0 -2px 0 #f59e0b; position: relative; }
+.bus-table-time.has-mark { position: relative; }
 .bus-pill .bus-time-mark, .bus-table-time .bus-time-mark, .bus-table-time.is-pill .bus-time-mark {
     position: absolute; top: -0.55em; right: -0.3em; font-size: 0.72em; font-weight: 800; line-height: 1;
     padding: 1px 3px; border-radius: 4px; background: #fff7ed; color: #b45309; border: 1px solid #fdba74;
@@ -144,3 +113,102 @@ body[data-bx-notmonday] .is-mononly .bus-time-mark { text-decoration: none; }
 }
 .bus-marks-legend { margin: 6px 0 2px; font-size: 0.78rem; color: #b45309; font-weight: 600; }
 .bus-table-band-legend { font-weight: 700; }
+
+/* Settings → Time marks: Plain (no round coloured background) */
+body.bx-marks-plain .bus-pill .bus-time-mark,
+body.bx-marks-plain .bus-table-time .bus-time-mark {
+    background: none; border: 0; padding: 0;
+}
+
+/* Bottom status bar: centred, wraps, clear of the iPhone's rounded corners (Events-site style) */
+body.standalone-bus .live-info-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem 0.45rem;
+    min-height: 0;
+    padding: 0.28rem 1.2rem calc(0.28rem + env(safe-area-inset-bottom, 0px));
+    font-size: 0.68rem;
+    line-height: 1.3;
+    color: var(--text-sub, #64748b);
+    text-align: center;
+}
+.live-info-bar .bx-info-sep { opacity: 0.55; }
+
+/* From / Dest: same height as the search and time boxes */
+body.standalone-bus .dest-picker-btn { min-height: 32px; height: 32px; padding: 0 8px; }
+
+/* Cards / List: the small info rows under the times sit on one tight line */
+body.standalone-bus .bus-marks-legend { display: inline-block; margin: 4px 10px 0 0; font-size: 0.72rem; line-height: 1.25; }
+body.standalone-bus .bus-meta-footer { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; margin: 4px 0 0; vertical-align: top; }
+body.standalone-bus .bus-meta-chip { padding: 1px 6px; font-size: 0.7rem; line-height: 1.3; }
+body.standalone-bus .bx-row-extra { display: inline-flex; margin: 4px 0 0; vertical-align: top; }
+body.standalone-bus .bus-meta-footer + .bx-row-extra, body.standalone-bus .bus-marks-legend + .bx-row-extra { margin-left: 10px; }
+
+/* Table: each time column only as wide as a time plus its mark */
+body.standalone-bus .bus-grouped-table-view .table-schedule-pills {
+    grid-template-columns: repeat(var(--pills-cols, 4), max-content);
+    width: max-content;
+    min-width: 0;
+}
+body.standalone-bus .bus-grouped-table-view .schedule-pills .bus-table-time { width: auto; min-width: 0; margin: 0; }
+body.standalone-bus .bus-grouped-table-view .bus-table-time.is-pill { padding: 2px 4px; }
+body.standalone-bus .bus-grouped-table-view .bus-table-time .bus-time-mark {
+    position: static; margin-left: 1px; vertical-align: 0.35em; font-size: 0.68em; line-height: 0;
+}
+body.standalone-bus .bus-grouped-table-view td.col-outbound,
+body.standalone-bus .bus-grouped-table-view td.col-return { padding-left: 6px; padding-right: 6px; }
+
+/* Map: no region/day chips over the map */
+body.standalone-bus.map-layout-mode #inline-filter-pills { display: none !important; }
+
+/* Info drawer: fixed height so switching Route numbers / Links does not jump */
+body.standalone-bus .modal-card.is-drawer.bus-signs-drawer-card { height: min(85vh, 760px); }
+body.standalone-bus .modal-card.is-drawer,
+body.standalone-bus .bus-settings-body { overscroll-behavior: contain; }
+body.standalone-bus .modal-card.is-drawer.is-dragging { transition: none; }
+
+/* Phone header: brand + tools on row 1; views (List/Cards/Table, options, Map, Print) on row 2 */
+@media (max-width: 768px) {
+    body.standalone-bus .header-top-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 4px;
+        row-gap: 6px;
+    }
+    body.standalone-bus .header-top-row::after { content: ''; order: 3; flex: 0 0 100%; height: 0; }
+    body.standalone-bus .header-left { order: 1; }
+    body.standalone-bus .header-view-actions { display: contents; }
+    body.standalone-bus #bx-near-btn { order: 2; margin-left: auto; }
+    body.standalone-bus #bus-settings-btn,
+    body.standalone-bus #signs-info-btn,
+    body.standalone-bus #about-info-btn { order: 2; }
+    body.standalone-bus .header-view-switch { order: 4; }
+    body.standalone-bus #map-toggle-btn { order: 5; }
+    body.standalone-bus #master-print { order: 6; margin-left: auto; }
+    body.standalone-bus .header-view-switch .view-tab { padding: 6px 10px; font-size: 0.72rem; }
+}
+/* Phone header buttons: one size, big enough to tap, small enough to fit */
+@media (max-width: 768px) {
+    body.standalone-bus .header-top-row .about-info-btn,
+    body.standalone-bus .header-top-row .map-toggle-btn,
+    body.standalone-bus .header-top-row .print-mini-btn,
+    body.standalone-bus .header-top-row .cols-toggle-btn { min-width: 36px; min-height: 36px; width: 36px; height: 36px; }
+}
+
+/* Map: my location + walking route */
+.bx-me-dot { background: #2563eb; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.35), 0 1px 4px rgba(0, 0, 0, 0.35); }
+.bx-map-popup { display: grid; gap: 6px; min-width: 170px; }
+.bx-map-popup-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.bx-map-popup-actions button, .bx-map-popup-actions a {
+    border: 1px solid #cbd5e1; border-radius: 999px; padding: 4px 10px; background: #fff;
+    font: inherit; font-size: 12px; color: #0f172a; cursor: pointer; text-decoration: none;
+}
+.bx-map-popup-actions .is-primary { background: var(--primary, #0f766e); border-color: var(--primary, #0f766e); color: #fff; }
+.bx-route-info { font-size: 12px; color: #334155; }
+
+/* View options popup: "Times per row" choices on one line */
+body.standalone-bus .print-cols-inline { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+body.standalone-bus .print-cols-option.is-inline { width: auto; }
