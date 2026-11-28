@@ -4321,7 +4321,7 @@ body.standalone-bus .bus-grouped-table-view .table-schedule-pills {
     body.standalone-bus .bus-grouped-table-view .flat-data-table th.col-return,
     body.standalone-bus .bus-grouped-table-view .flat-data-table td.col-return {
         width: auto;
-        min-width: 8.5rem;
+        min-width: 0; /* was 8.5rem: forced 136px time columns even with one time per row */
         max-width: 28rem;
         font-size: 0.68rem;
         white-space: normal;

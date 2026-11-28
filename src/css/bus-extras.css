@@ -153,10 +153,14 @@ body.standalone-bus .bus-grouped-table-view .table-schedule-pills {
     min-width: 0;
 }
 body.standalone-bus .bus-grouped-table-view .schedule-pills .bus-table-time { width: auto; min-width: 0; margin: 0; }
-body.standalone-bus .bus-grouped-table-view .bus-table-time.is-pill { padding: 2px 4px; }
-body.standalone-bus .bus-grouped-table-view .bus-table-time .bus-time-mark {
-    position: static; margin-left: 1px; vertical-align: 0.35em; font-size: 0.68em; line-height: 0;
+body.standalone-bus .bus-grouped-table-view .bus-table-time { position: relative; text-align: center; }
+body.standalone-bus .bus-grouped-table-view .bus-table-time.is-pill { padding: 2px 5px; }
+body.standalone-bus .bus-grouped-table-view .bus-table-time .bus-time-mark,
+body.standalone-bus .bus-grouped-table-view .bus-table-time.is-pill .bus-time-mark {
+    position: absolute; top: -0.5em; right: -0.35em; font-size: 0.66em; line-height: 1;
+    padding: 1px 3px; border-radius: 4px; background: #fff7ed; color: #b45309; border: 1px solid #fdba74; z-index: 1;
 }
+body.standalone-bus .bus-grouped-table-view .table-schedule-pills { padding-top: 0.35em; }
 body.standalone-bus .bus-grouped-table-view td.col-outbound,
 body.standalone-bus .bus-grouped-table-view td.col-return { padding-left: 6px; padding-right: 6px; }
 
@@ -239,3 +243,27 @@ body.standalone-bus.bx-bars-bottom .content-header .rk-apps-menu {
 body.standalone-bus.bx-bars-bottom .content-header .dest-picker-panel { max-height: min(60vh, 480px); }
 body.standalone-bus.bx-bars-bottom .scroll-top-fab { bottom: calc(var(--bx-head-h, 120px) + var(--bx-foot-h, 0px) + 12px); }
 body.standalone-bus.bx-bars-bottom .live-info-bar { background: #fff; box-shadow: none; }
+
+/* Header: rose, logo, short name */
+body.standalone-bus .brand-bus { gap: 6px; line-height: 1; cursor: pointer; }
+.bx-site-name { font-weight: 800; font-size: 0.95rem; color: #0f172a; white-space: nowrap; letter-spacing: -0.01em; }
+.bx-apps { margin-left: 0; margin-right: 2px; }
+
+/* Settings gear: the ⚙ glyph is drawn small, give it a bigger size */
+body.standalone-bus .header-top-row #bus-settings-btn { font-size: 20px; line-height: 1; }
+
+/* Table: From / Destination slide with the page inside tall rows (bus-extras.js) */
+.bx-stick { will-change: transform; }
+
+/* Table on phones: short "Out" / "Back" headers so one-time-per-row columns stay narrow */
+@media (max-width: 768px) {
+    body.standalone-bus .bus-grouped-table-view .flat-data-table th.col-outbound,
+    body.standalone-bus .bus-grouped-table-view .flat-data-table th.col-return { font-size: 0 !important; }
+    body.standalone-bus .bus-grouped-table-view th.col-outbound::after { content: 'Out'; font-size: 0.72rem; }
+    body.standalone-bus .bus-grouped-table-view th.col-return::after { content: 'Back'; font-size: 0.72rem; }
+}
+
+/* Cards: distance / time chip in the card's bottom-right inner corner */
+#view-cards [data-bx-card] { position: relative; }
+#view-cards [data-bx-card] .bus-meta-footer { position: absolute; right: 10px; bottom: 8px; margin: 0; }
+#view-cards [data-bx-card]:has(.bus-meta-footer):not(:has(.bus-marks-legend)) { padding-bottom: 32px; }

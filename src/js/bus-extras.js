@@ -336,14 +336,11 @@
     function applyPinUi() {
         document.body.classList.toggle('bx-pin-starred', pinStarred());
     }
-    function applyZoom() {
-        const allow = store.get('bx-allow-zoom', '1') === '1';
-        const meta = document.querySelector('meta[name="viewport"]');
-        if (meta) {
-            meta.setAttribute('content', allow
-                ? 'width=device-width, initial-scale=1.0'
-                : 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');
-        }
+    function applyViewPrefs() {
+        // Carry over the old Bus-only zoom choice once.
+        const old = store.get('bx-allow-zoom', null);
+        if (old != null && store.get('rk-allow-zoom', null) == null) store.set('rk-allow-zoom', old);
+        if (window.RK && window.RK.applyViewPrefs) window.RK.applyViewPrefs({ zoom: true, select: true });
     }
     const SCALES = [0.9, 1, 1.1, 1.2, 1.35, 1.5];
     function applyTextScale() {
@@ -413,7 +410,7 @@
         return busSettingsGroupHtml('bx-display', 'Display & accessibility', `
             <div class="bx-settings">
                 <div class="bus-settings-row"><span>Theme</span><div id="bx-theme"></div></div>
-                <label class="bus-settings-check"><input id="bx-allow-zoom" type="checkbox"${store.get('bx-allow-zoom', '1') === '1' ? ' checked' : ''}/> <span>Allow pinch zoom</span></label>
+                <div id="bx-view-prefs" class="bus-settings-checks"></div>
                 <div class="bus-settings-row"><span>Text size</span>
                     <button type="button" class="bx-step" data-bx-scale="-1" aria-label="Smaller text">A−</button>
                     <output id="bx-scale-val">${Math.round(scale * 100)}%</output>
@@ -439,10 +436,7 @@
             if (kicker && kicker.nextSibling) body.insertBefore(group, kicker.nextSibling);
             else body.appendChild(group);
             if (window.RK) window.RK.themeControl(document.getElementById('bx-theme'));
-            body.querySelector('#bx-allow-zoom').addEventListener('change', (e) => {
-                store.set('bx-allow-zoom', e.target.checked ? '1' : '0');
-                applyZoom();
-            });
+            if (window.RK && window.RK.viewPrefsControl) window.RK.viewPrefsControl(document.getElementById('bx-view-prefs'));
             body.querySelectorAll('[data-bx-scale]').forEach((b) => b.addEventListener('click', () => stepTextScale(Number(b.dataset.bxScale))));
             body.querySelectorAll('input[name="bx-mark-style"]').forEach((radio) => radio.addEventListener('change', () => {
                 store.set('bx-mark-style', radio.value);
@@ -544,6 +538,48 @@
         if (sep) sep.hidden = !!(document.getElementById('bx-updated')?.hidden || document.getElementById('bx-app-updated')?.hidden);
     }
 
+    /* Table rows with one time per row get tall: slide the star / From / Destination down with the
+       page so they stay just under the sticky column headers until the row ends. The table scrolls
+       sideways in its own box, so CSS position: sticky cannot do this vertically. */
+    const STICK_CELLS = 'td.col-star, td.col-from, td.col-destination';
+    function stickTableNames() {
+        if (typeof currentLayoutMode === 'undefined' || currentLayoutMode !== 'table') return;
+        document.querySelectorAll('.bus-grouped-table-view .bus-print-table-section').forEach((sec) => {
+            const head = sec.querySelector('.bus-table-sticky-head');
+            const line = head ? head.getBoundingClientRect().bottom : 0;
+            const secRect = sec.getBoundingClientRect();
+            if (secRect.bottom < line || secRect.top > window.innerHeight) return;
+            sec.querySelectorAll('.table-responsive-wrapper tbody tr').forEach((tr) => {
+                const r = tr.getBoundingClientRect();
+                const inRow = r.top < line && r.bottom > line;
+                if (!inRow && !tr.__bxStuck) return;
+                tr.__bxStuck = inRow;
+                tr.querySelectorAll(STICK_CELLS).forEach((td) => {
+                    let box = td.firstElementChild && td.firstElementChild.classList.contains('bx-stick') ? td.firstElementChild : null;
+                    if (!box) {
+                        if (!inRow) return;
+                        box = document.createElement('div');
+                        box.className = 'bx-stick';
+                        while (td.firstChild) box.appendChild(td.firstChild);
+                        td.appendChild(box);
+                    }
+                    const room = Math.max(0, r.height - box.offsetHeight - 10);
+                    const dy = inRow ? Math.min(room, line - r.top) : 0;
+                    box.style.transform = dy ? `translateY(${Math.round(dy)}px)` : '';
+                });
+            });
+        });
+    }
+    let stickQueued = false;
+    window.addEventListener('scroll', () => {
+        if (stickQueued) return;
+        stickQueued = true;
+        requestAnimationFrame(() => {
+            stickQueued = false;
+            stickTableNames();
+        });
+    }, { passive: true });
+
     function afterBoot() {
         const p = new URLSearchParams(location.search);
         const q = p.get('q');
@@ -568,7 +604,7 @@
     }
 
     // Early, before boot renders.
-    applyZoom();
+    applyViewPrefs();
     document.addEventListener('DOMContentLoaded', () => {
         applyTextScale();
         applyPinUi();

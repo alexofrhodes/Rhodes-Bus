@@ -605,6 +605,8 @@ function scheduleTimePillsColumnSync(root = document) {
         requestAnimationFrame(() => {
             observeTimePillsResizeTargets(root);
             syncTimePillsColumnCounts(root);
+            // Column widths were measured before the times were re-laid (e.g. 1 per row): measure again.
+            if (currentLayoutMode === 'table') syncBusTableColumnWidths();
         });
     });
 }
